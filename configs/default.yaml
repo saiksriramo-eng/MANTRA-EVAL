@@ -1,0 +1,55 @@
+seed: 42
+
+paths:
+  dataset: data/raw/open-mantra-dataset
+  fonts: assets/fonts
+  gold: data/gold/hi_te_gold.csv
+  splits: data/splits/folds.json
+  characters: configs/characters.yaml
+  work: data/work
+  outputs: outputs
+
+detect:
+  backend: comic_text_detector
+  repo_dir: third_party/comic-text-detector
+  weights_path: third_party/comic-text-detector/data/comictextdetector.pt
+  score_threshold: 0.3
+  input_size: 1024
+
+ocr:
+  pad_ratio: 0.04
+  min_ink_ratio: 0.01
+
+bubble:
+  bright_threshold: 200
+  safety_margin_ratio: 0.06
+  free_text_expand_ratio: 0.25
+
+translate:
+  systems: [S1, S2, S3]
+  context_prev: 3
+  context_next: 1
+  n_best: 5
+  llm_model: "gemini-3.5-flash-lite"
+  indictrans_model: ai4bharat/indictrans2-en-indic-dist-200M
+  translate_sfx: false
+  length_budget_ratio: 1.3
+  danda_policy: "dialogue_punctuation"
+
+typeset:
+  backend: auto
+  fonts:
+    hi: NotoSansDevanagari-Regular.ttf
+    te: NotoSansTelugu-Regular.ttf
+    en: NotoSans-Regular.ttf
+  min_font_px: 11
+  max_font_px: 40
+  line_height:
+    hi: 1.45
+    te: 1.45
+    en: 1.25
+  cross_renderer_tolerance_pct: 3.0
+
+eval:
+  iou_threshold: 0.5
+  min_font_px_for_fit: 14

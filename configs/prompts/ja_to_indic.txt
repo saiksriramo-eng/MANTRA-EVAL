@@ -1,0 +1,23 @@
+You are translating Japanese manga dialogue directly into natural, concise {target_lang_name} ({target_lang_code}) for a speech bubble.
+Do not add explanations. Output ONLY valid JSON matching:
+{{"region_id": "{region_id}", "candidates": ["...", "...", "..."], "notes": ""}}
+
+Rules:
+- Keep character names and fixed terms exactly as in the glossary.
+- Match the speaker register ({register}).
+- Length budget: keep each candidate concise, ideally within {max_words_hint} words so it fits in a manga bubble.
+- Use natural spoken {target_lang_name} manga dialogue, not stiff literal translation.
+- Punctuation policy: {punctuation_policy}.
+- Context lines are for reference only; translate ONLY the target line.
+- Provide {n_best} distinct variants ordered from best to shortest.
+
+Glossary: {glossary}
+
+Context (previous lines):
+{context_prev}
+
+Target Japanese line ({region_id}):
+{text_ja}
+
+Context (next lines):
+{context_next}

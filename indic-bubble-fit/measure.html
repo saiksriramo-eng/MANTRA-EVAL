@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Indic Bubble Fit Measurement</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans&family=Noto+Sans+Devanagari&family=Noto+Sans+Telugu&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: monospace; padding: 16px; }
+    #status { margin-bottom: 12px; padding: 10px; background: #f4f4f4; }
+    button { margin-bottom: 12px; padding: 6px 12px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="status">Loading fonts and lines...</div>
+  <button id="download" disabled>Download results.csv</button>
+  <pre id="out"></pre>
+
+  <script>
+    const FONTS = {
+      en: "Noto Sans",
+      hi: "Noto Sans Devanagari",
+      te: "Noto Sans Telugu"
+    };
+    const BOXES = [
+      { name: "wide_140x90", w: 140, h: 90 },
+      { name: "narrow_90x80", w: 90, h: 80 }
+    ];
+    const LINE_H = 1.35;
+
+    const ctx = document.createElement("canvas").getContext("2d");
+    const seg = new Intl.Segmenter("en", { granularity: "grapheme" });
+
+    const probe = document.createElement("div");
+    Object.assign(probe.style, {
+      position: "fixed",
+      visibility: "hidden",
+      top: "-9999px",
+      left: "-9999px",
+      lineHeight: "normal",
+      overflowWrap: "normal",
+      wordBreak: "normal",
+      padding: "0",
+      margin: "0",
+      border: "0",
+      boxSizing: "border-box"
+    });
+    document.body.appendChild(probe);
+
+    function wrap(text, font, size, box) {
+      ctx.font = `${size}px "${font}"`;
+      const wrapped = [];
+      let cur = "";
+      for (const word of text.trim().split(/\s+/)) {
+        const candidate = cur ? cur + " " + word : word;
+        if (!cur || ctx.measureText(candidate).width <= box.w) {
+          cur = candidate;
+        } else {
+          wrapped.push(cur);
+          cur = word;
+        }
+      }
+      if (cur) wrapped.push(cur);
+      return wrapped;
+    }
+
+    function fitsCanvas(text, font, size, box) {
+      const wrapped = wrap(text, font, size, box);
+      const widest = Math.max(...wrapped.map(line => ctx.measureText(line).width));
+      return widest <= box.w && wrapped.length * size * LINE_H <= box.h;
+    }
+
+    function fitsDom(text, font, size, box) {
+      probe.style.width = `${box.w}px`;
+      probe.style.height = `${box.h}px`;
+      probe.style.fontFamily = `"${font}", sans-serif`;
+      probe.style.fontSize = `${size}px`;
+      probe.textContent = text;
+      return probe.scrollWidth <= box.w && probe.scrollHeight <= box.h;
+    }
+
+    function maxFont(text, font, box, fitsFn) {
+      let lo = 6, hi = 40;
+      if (!fitsFn(text, font, lo, box)) return 0;
+      while (hi - lo > 0.25) {
+        const mid = (lo + hi) / 2;
+        if (fitsFn(text, font, mid, box)) lo = mid;
+        else hi = mid;
+      }
+      return Math.round(lo * 10) / 10;
+    }
+
+    (async () => {
+      const lines = await (await fetch("lines.json")).json();
+
+      await Promise.all(
+        Object.entries(FONTS).map(([lang, font]) =>
+          document.fonts.load(`16px "${font}"`, lines.map(l => l[lang]).join(" "))
+        )
+      );
+
+      const checks = Object.entries(FONTS).map(([lang, font]) => {
+        const sample = lines[0][lang];
+        const ok = document.fonts.check(`16px "${font}"`, sample);
+        return `${lang} (${font}): ${ok ? "LOADED" : "FAILED"}`;
+      });
+      document.getElementById("status").textContent = "Font check -> " + checks.join(" | ");
+
+      const rows = ["box,id,lang,code_points,graphemes,canvas_max_px,dom_max_px"];
+      for (const box of BOXES) {
+        for (const item of lines) {
+          for (const lang of ["en", "hi", "te"]) {
+            const text = item[lang];
+            const codePoints = [...text].length;
+            const graphemes = [...seg.segment(text)].length;
+            const canvasPx = maxFont(text, FONTS[lang], box, fitsCanvas);
+            const domPx = maxFont(text, FONTS[lang], box, fitsDom);
+            rows.push([box.name, item.id, lang, codePoints, graphemes, canvasPx, domPx].join(","));
+          }
+        }
+      }
+
+      const csv = rows.join("\n");
+      document.getElementById("out").textContent = csv;
+
+      const btn = document.getElementById("download");
+      btn.disabled = false;
+      btn.onclick = () => {
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "results.csv";
+        a.click();
+      };
+    })();
+  </script>
+</body>
+</html>

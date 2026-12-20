@@ -1,0 +1,140 @@
+# Owner-written character glossary, speaker registers, and fixed terms per book.
+# Filled from hi_te_gold_verified.csv (225 verified lines, 5 books).
+#
+# Conventions used here:
+#   - Hindi/Telugu spellings are copied EXACTLY from the verified CSV, so the
+#     translator and the gold set always agree.
+#   - name_ja is filled only where the Japanese is known for sure; "" = not known yet.
+#   - register values: rough / polite / child / elder / narration
+#       "# evidence" = seen in the CSV lines
+#       "# inferred" = a reasonable guess from the lines, please confirm against the manga
+#       ""           = no evidence in the CSV, owner to fill (falls back to default_register)
+#   - honorifics_policy: keep / translate / drop
+#       -san is kept (transliterated) as in the gold CSV; kinship words such as
+#       "brother" / "mother" are translated (भैया, माँ / అన్నయ్యా, అమ్మా), not kept.
+
+books:
+
+  balloon_dream:
+    default_register: "casual manga dialogue"
+    honorifics_policy: "keep"
+    characters:
+      - name_ja: "園山"
+        name_en: "Sonoyama"
+        name_hi: "सोनोयामा"
+        name_te: "సోనోయామా"
+        register: "polite"   # from the project template
+    glossary:
+      "Asagao":              # limited-edition key chain name, keep transliterated
+        hi: "असागाओ"
+        te: "అసగావో"
+      "Manned space flight":
+        hi: "मानवयुक्त अंतरिक्ष उड़ान"
+        te: "మానవసహిత అంతరిక్ష ప్రయాణం"
+      "balloon dream":       # title
+        hi: "बैलून ड्रीम"
+        te: "బెలూన్ డ్రీమ్"
+
+  boureisougi:
+    default_register: "casual manga dialogue"
+    honorifics_policy: "keep"
+    characters:
+      - name_ja: ""
+        name_en: "Kururu"
+        name_hi: "कुरुरु"
+        name_te: "కురురు"
+        register: "polite"   # evidence: speaks formally ("please call me Kururu", "I can be your beautician?"); female speaker
+      - name_ja: ""
+        name_en: "Tsubame Sakurano"
+        name_hi: "त्सुबामे साकुरानो"
+        name_te: "త్సుబామే సకురానో"
+        register: "polite"   # inferred: deceased actress, only mentioned in a news headline
+    glossary:
+      "さん":                # honorific, written "Kururu-san" in the gold CSV
+        hi: "-सान"
+        te: "-సాన్"
+      "ramen":
+        hi: "रामेन"
+        te: "రామెన్"
+      "make up":
+        hi: "मेकअप"
+        te: "మేకప్"
+      "beautician":
+        hi: "ब्यूटीशियन"
+        te: "బ్యూటీషియన్"
+
+  rasetugari:
+    default_register: "casual manga dialogue"
+    honorifics_policy: "keep"
+    characters:
+      - name_ja: ""
+        name_en: "Hiroya"
+        name_hi: "हिरोया"
+        name_te: "హిరోయా"
+        register: ""         # unknown; speaker gender in the lines is unclear
+      - name_ja: ""
+        name_en: "Kureha"
+        name_hi: "कुरेहा"
+        name_te: "కురేహా"
+        register: ""         # unknown
+      - name_ja: ""
+        name_en: "Arifuji"
+        name_hi: "अरिफ़ुजी"
+        name_te: "అరిఫుజీ"
+        register: ""         # unknown; only mentioned by others
+      - name_ja: ""
+        name_en: "Kakyomaru"
+        name_hi: "काक्योमारु"
+        name_te: "కాక్యోమారు"
+        register: ""         # unknown
+    glossary:
+      "brother":             # kinship term, translated not kept
+        hi: "भैया"
+        te: "అన్నయ్యా"
+      "mother":
+        hi: "माँ"
+        te: "అమ్మా"
+
+  tencho_isoro:
+    default_register: "casual manga dialogue"
+    honorifics_policy: "keep"
+    characters:
+      - name_ja: "店長"
+        name_en: "Tencho"
+        name_hi: "तेंचो"
+        name_te: "తెంచో"
+        register: "elder"    # inferred: shop manager, kind and caring, speaks informally to the boy
+      - name_ja: ""
+        name_en: "Mel"
+        name_hi: "मेल"
+        name_te: "మెల్"
+        register: ""         # unknown; referred to as "she" in the lines
+    glossary:
+      "tencho":              # "store manager", used as the character's name, keep transliterated
+        hi: "तेंचो"
+        te: "తెంచో"
+
+  tojime_no_siora:
+    default_register: "casual manga dialogue"
+    honorifics_policy: "keep"
+    characters:
+      - name_ja: "シオラ"
+        name_en: "Siora"
+        name_hi: "सियोरा"    # NOTE: the template said सिओरा; the verified CSV uses सियोरा, which is kept
+        name_te: "సియోరా"
+        register: "rough"    # inferred: female speaker, a "manly personality" is remarked on; confirm
+      - name_ja: ""
+        name_en: "Mitsuki Kuchitaka"
+        name_hi: "मित्सुकी कुचिताका"
+        name_te: "మిత్సుకి కుచితాకా"
+        register: ""         # unknown
+    glossary:
+      "closed-eyes":         # recurring epithet for a character with closed eyes
+        hi: "बंद-आँखों वाला"
+        te: "కళ్ళు మూసుకున్న వ్యక్తి"
+      "bound eye gunner":
+        hi: "आँखों पर पट्टी बँधा हुआ निशानेबाज़"
+        te: "కళ్ళకు గంతలు కట్టుకున్న గన్నర్"
+      "hamburg steak":
+        hi: "हैम्बर्ग स्टेक"
+        te: "హాంబర్గ్ స్టేక్"

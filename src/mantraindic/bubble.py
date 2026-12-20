@@ -1,0 +1,205 @@
+"""Stage 2: Classical deterministic bubble interior estimation and fit_rect search."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Literal
+
+import cv2
+import numpy as np
+
+
+@dataclass
+class BubbleInterior:
+    """Estimated usable interior for typesetting."""
+
+    interior_polygon: np.ndarray  # Nx2 int32 points
+    fit_rect: tuple[int, int, int, int]  # (x0, y0, x1, y1)
+    kind: Literal["bubble", "free_text", "unknown"]
+    confidence: float
+
+
+def _grow_fit_rect(
+    valid_mask: np.ndarray,
+    cx: int,
+    cy: int,
+    fallback_box: tuple[int, int, int, int],
+) -> tuple[int, int, int, int]:
+    """Grow an axis-aligned rectangle around (cx, cy) inside valid_mask."""
+    h, w = valid_mask.shape
+    cx = max(0, min(cx, w - 1))
+    cy = max(0, min(cy, h - 1))
+    if valid_mask[cy, cx] == 0:
+        return fallback_box
+
+    x0 = x1 = cx
+    y0 = y1 = cy
+
+    # Expand symmetrically first so fit_rect stays centered on the bubble,
+    # then allow limited asymmetric expansion when one side hits a margin.
+    changed = True
+    while changed:
+        changed = False
+        can_l = x0 > 0 and np.all(valid_mask[y0 : y1 + 1, x0 - 1])
+        can_r = x1 < w - 1 and np.all(valid_mask[y0 : y1 + 1, x1 + 1])
+        if can_l and can_r:
+            x0 -= 1
+            x1 += 1
+            changed = True
+        elif can_l and (cx - x0) < max(12, int(1.35 * (x1 - cx + 1))):
+            x0 -= 1
+            changed = True
+        elif can_r and (x1 - cx) < max(12, int(1.35 * (cx - x0 + 1))):
+            x1 += 1
+            changed = True
+
+        can_u = y0 > 0 and np.all(valid_mask[y0 - 1, x0 : x1 + 1])
+        can_d = y1 < h - 1 and np.all(valid_mask[y1 + 1, x0 : x1 + 1])
+        if can_u and can_d:
+            y0 -= 1
+            y1 += 1
+            changed = True
+        elif can_u and (cy - y0) < max(12, int(1.35 * (y1 - cy + 1))):
+            y0 -= 1
+            changed = True
+        elif can_d and (y1 - cy) < max(12, int(1.35 * (cy - y0 + 1))):
+            y1 += 1
+            changed = True
+
+    return (x0, y0, x1 + 1, y1 + 1)
+
+
+def _expand_box(
+    box: tuple[int, int, int, int],
+    img_w: int,
+    img_h: int,
+    ratio: float,
+) -> tuple[int, int, int, int]:
+    x0, y0, x1, y1 = box
+    bw = x1 - x0
+    bh = y1 - y0
+    dx = int(round(bw * ratio))
+    dy = int(round(bh * ratio))
+    return (
+        max(0, x0 - dx),
+        max(0, y0 - dy),
+        min(img_w, x1 + dx),
+        min(img_h, y1 + dy),
+    )
+
+
+def estimate_bubble_interior(
+    image: np.ndarray,
+    box_xyxy: tuple[int, int, int, int],
+    text_mask: np.ndarray | None = None,
+    bright_threshold: int = 200,
+    safety_margin_ratio: float = 0.06,
+    free_text_expand_ratio: float = 0.25,
+) -> BubbleInterior:
+    """Estimate bubble interior polygon and largest inscribed fit_rect."""
+    if image.ndim == 3:
+        gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    else:
+        gray = image.copy()
+
+    img_h, img_w = gray.shape
+    x0, y0, x1, y1 = box_xyxy
+    x0 = max(0, min(x0, img_w - 1))
+    y0 = max(0, min(y0, img_h - 1))
+    x1 = max(x0 + 1, min(x1, img_w))
+    y1 = max(y0 + 1, min(y1, img_h))
+    box_area = max(1, (x1 - x0) * (y1 - y0))
+
+    bw = (gray > bright_threshold).astype(np.uint8)
+
+    # Remove text strokes inside the region box so they do not split the bubble
+    if text_mask is not None and text_mask.shape == (y1 - y0, x1 - x0):
+        bw[y0:y1, x0:x1] = np.where(text_mask > 127, 1, bw[y0:y1, x0:x1])
+    else:
+        roi = bw[y0:y1, x0:x1]
+        bw[y0:y1, x0:x1] = cv2.morphologyEx(
+            roi, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)
+        )
+
+    _num_labels, labels = cv2.connectedComponents(bw)
+    cx = (x0 + x1) // 2
+    cy = (y0 + y1) // 2
+    lab = int(labels[cy, cx])
+    if lab == 0:
+        box_labels = labels[y0:y1, x0:x1]
+        nz = box_labels[box_labels > 0]
+        if nz.size > 0:
+            vals, counts = np.unique(nz, return_counts=True)
+            lab = int(vals[int(np.argmax(counts))])
+
+    def _free_text_fallback() -> BubbleInterior:
+        exp = _expand_box((x0, y0, x1, y1), img_w, img_h, free_text_expand_ratio)
+        poly = np.array(
+            [[exp[0], exp[1]], [exp[2], exp[1]], [exp[2], exp[3]], [exp[0], exp[3]]],
+            dtype=np.int32,
+        )
+        return BubbleInterior(
+            interior_polygon=poly,
+            fit_rect=exp,
+            kind="free_text",
+            confidence=0.3,
+        )
+
+    if lab == 0:
+        return _free_text_fallback()
+
+    comp = (labels == lab).astype(np.uint8)
+    comp_area = int(comp.sum())
+
+    # Reject if component is basically the page (> 45% of page) or smaller than half the box
+    if comp_area > 0.45 * gray.size or comp_area < 0.5 * box_area:
+        return _free_text_fallback()
+
+    # Fill holes in the connected component
+    contours, _ = cv2.findContours(comp, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        return _free_text_fallback()
+
+    main_contour = max(contours, key=cv2.contourArea)
+    filled = np.zeros_like(comp)
+    cv2.drawContours(filled, [main_contour], -1, 1, thickness=cv2.FILLED)
+
+    # Simplify polygon slightly
+    eps = 0.01 * cv2.arcLength(main_contour, True)
+    approx = cv2.approxPolyDP(main_contour, eps, True).reshape(-1, 2).astype(np.int32)
+
+    # Distance transform and safety margin
+    dist = cv2.distanceTransform(filled, cv2.DIST_L2, 5)
+    bx, by, bw_px, bh_px = cv2.boundingRect(main_contour)
+    margin_px = max(2.0, safety_margin_ratio * min(bw_px, bh_px))
+    valid_mask = (dist >= margin_px).astype(np.uint8)
+
+    fit_rect = _grow_fit_rect(valid_mask, cx, cy, (x0, y0, x1, y1))
+    fit_w = fit_rect[2] - fit_rect[0]
+    fit_h = fit_rect[3] - fit_rect[1]
+    if fit_w < 12 or fit_h < 12:
+        return _free_text_fallback()
+
+    return BubbleInterior(
+        interior_polygon=approx,
+        fit_rect=fit_rect,
+        kind="bubble",
+        confidence=0.85,
+    )
+
+
+def bubble_proxy_ok(
+    fit_rect: tuple[int, int, int, int],
+    gt_box: tuple[int, int, int, int],
+) -> bool:
+    """Proxy metric: fit_rect contains GT centre and area is within 0.5x to 8x of GT."""
+    fx0, fy0, fx1, fy1 = fit_rect
+    gx0, gy0, gx1, gy1 = gt_box
+    cx = 0.5 * (gx0 + gx1)
+    cy = 0.5 * (gy0 + gy1)
+    if not (fx0 <= cx <= fx1 and fy0 <= cy <= fy1):
+        return False
+    f_area = max(0, fx1 - fx0) * max(0, fy1 - fy0)
+    g_area = max(1, (gx1 - gx0) * (gy1 - gy0))
+    ratio = f_area / g_area
+    return 0.5 <= ratio <= 8.0

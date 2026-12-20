@@ -1,0 +1,20 @@
+.venv/
+.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Dataset & intermediate artifacts (NEVER commit per CC BY-NC 4.0 & copyright rules)
+data/raw/
+data/work/
+outputs/
+
+# Third-party GPL-3.0 code & model weights (keep local/unmodified)
+third_party/
+*.pt
+*.pth
+*.onnx
+*.ckpt
+*.safetensors
+*.bin
