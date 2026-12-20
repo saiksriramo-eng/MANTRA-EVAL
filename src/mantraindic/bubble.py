@@ -46,10 +46,10 @@ def _grow_fit_rect(
             x0 -= 1
             x1 += 1
             changed = True
-        elif can_l and (cx - x0) < max(12, int(1.35 * (x1 - cx + 1))):
+        elif can_l and (cx - x0) < max(24, int(3.0 * (x1 - cx + 1))):
             x0 -= 1
             changed = True
-        elif can_r and (x1 - cx) < max(12, int(1.35 * (cx - x0 + 1))):
+        elif can_r and (x1 - cx) < max(24, int(3.0 * (cx - x0 + 1))):
             x1 += 1
             changed = True
 
@@ -59,10 +59,10 @@ def _grow_fit_rect(
             y0 -= 1
             y1 += 1
             changed = True
-        elif can_u and (cy - y0) < max(12, int(1.35 * (y1 - cy + 1))):
+        elif can_u and (cy - y0) < max(24, int(3.0 * (y1 - cy + 1))):
             y0 -= 1
             changed = True
-        elif can_d and (y1 - cy) < max(12, int(1.35 * (cy - y0 + 1))):
+        elif can_d and (y1 - cy) < max(24, int(3.0 * (cy - y0 + 1))):
             y1 += 1
             changed = True
 
@@ -118,7 +118,7 @@ def estimate_bubble_interior(
     else:
         roi = bw[y0:y1, x0:x1]
         bw[y0:y1, x0:x1] = cv2.morphologyEx(
-            roi, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)
+            roi, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)
         )
 
     _num_labels, labels = cv2.connectedComponents(bw)
@@ -168,13 +168,20 @@ def estimate_bubble_interior(
     eps = 0.01 * cv2.arcLength(main_contour, True)
     approx = cv2.approxPolyDP(main_contour, eps, True).reshape(-1, 2).astype(np.int32)
 
-    # Distance transform and safety margin
+    # Distance transform and safety margin (cap so leaked/large components don't over-erode)
     dist = cv2.distanceTransform(filled, cv2.DIST_L2, 5)
     bx, by, bw_px, bh_px = cv2.boundingRect(main_contour)
-    margin_px = max(2.0, safety_margin_ratio * min(bw_px, bh_px))
+    margin_px = min(10.0, max(2.0, safety_margin_ratio * min(bw_px, bh_px)))
     valid_mask = (dist >= margin_px).astype(np.uint8)
 
-    fit_rect = _grow_fit_rect(valid_mask, cx, cy, (x0, y0, x1, y1))
+    seed_x, seed_y = cx, cy
+    if valid_mask[seed_y, seed_x] == 0:
+        roi_dist = dist[y0:y1, x0:x1]
+        if roi_dist.size > 0 and float(roi_dist.max()) >= margin_px:
+            ry, rx = np.unravel_index(int(np.argmax(roi_dist)), roi_dist.shape)
+            seed_x, seed_y = x0 + int(rx), y0 + int(ry)
+
+    fit_rect = _grow_fit_rect(valid_mask, seed_x, seed_y, (x0, y0, x1, y1))
     fit_w = fit_rect[2] - fit_rect[0]
     fit_h = fit_rect[3] - fit_rect[1]
     if fit_w < 12 or fit_h < 12:
