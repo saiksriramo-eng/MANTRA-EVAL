@@ -45,6 +45,19 @@ def doctor(
         raise typer.Exit(code=1)
 
 
+@app.command()
+def demo(
+    host: str = typer.Option("127.0.0.1", help="Host interface to bind."),
+    port: int = typer.Option(8765, help="Port for local demo web UI."),
+    open_browser: bool = typer.Option(True, help="Automatically open browser tab."),
+    config: str = typer.Option("configs/default.yaml", help="Path to config YAML."),
+) -> None:
+    """Launch the interactive MantraIndic Demo Web UI."""
+    from mantraindic.demo import run_demo_server
+
+    run_demo_server(host=host, port=port, config_path=config, open_browser=open_browser)
+
+
 @app.command("prepare-splits")
 def prepare_splits(
     config: str = typer.Option("configs/default.yaml", help="Path to config YAML."),

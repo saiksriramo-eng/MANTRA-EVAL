@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MantraIndic — Manga Translation & Indic Typesetting Demo</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131926;
+      --surface-2: #1a2234;
+      --border: #263147;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #4f8ff7;
+      --accent-soft: rgba(79, 143, 247, 0.16);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.16);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.16);
+      --red: #f87171;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(11, 15, 23, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #4f8ff7, #7c3aed);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: #fff;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .kpi-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .pill {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .pill.good { border-color: rgba(52, 211, 153, 0.45); background: var(--green-soft); color: #a7f3d0; }
+    .pill.info { border-color: rgba(79, 143, 247, 0.45); background: var(--accent-soft); color: #bfdbfe; }
+    .pill.warn { border-color: rgba(251, 191, 36, 0.45); background: var(--amber-soft); color: #fde68a; }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--surface);
+      padding: 4px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { background: var(--accent); color: #fff; }
+
+    main {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 18px 24px 36px;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .toolbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .chip:hover { border-color: var(--accent); }
+    .chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      font-size: 13px;
+    }
+    select, button.primary, button.secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 13px;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+    label.toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 13px;
+      user-select: none;
+    }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1fr 350px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1180px) {
+      .workspace-grid { grid-template-columns: 1fr; }
+    }
+
+    .compare-grid {
+      display: grid;
+      gap: 12px;
+    }
+    .compare-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .compare-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: 900px) {
+      .compare-grid.cols-3, .compare-grid.cols-2 { grid-template-columns: 1fr; }
+    }
+
+    .page-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .page-card-head {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      background: var(--surface-2);
+    }
+    .page-stage {
+      position: relative;
+      width: 100%;
+      background: #06080d;
+      overflow: hidden;
+    }
+    .page-stage img {
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+    }
+    .page-stage svg.overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .page-stage svg.overlay rect.hit {
+      pointer-events: all;
+      cursor: pointer;
+    }
+
+    .inspector {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      position: sticky;
+      top: 76px;
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+    }
+    .inspector h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .inspector-empty {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 18px 0;
+      text-align: center;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+    }
+    .kv {
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      gap: 6px 10px;
+      font-size: 12.5px;
+      margin-bottom: 12px;
+    }
+    .kv .k { color: var(--muted); }
+    .kv .v { word-break: break-word; }
+
+    .cand-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .cand-item {
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .cand-item.chosen {
+      border-color: var(--green);
+      background: var(--green-soft);
+    }
+
+    .region-list {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .region-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 9px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid transparent;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .region-row:hover { border-color: var(--border); }
+    .region-row.active { border-color: var(--accent); background: var(--accent-soft); }
+    .region-row .txt {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+
+    .live-form {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      align-items: end;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .field label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .dropzone {
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+      background: var(--surface-2);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dropzone.has-file { border-color: var(--green); color: var(--text); }
+
+    .status-banner {
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: none;
+    }
+    .status-banner.show { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .status-banner.err { border-color: rgba(248, 113, 113, 0.5); color: #fecaca; background: rgba(248, 113, 113, 0.12); }
+
+    .card-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card-section h2 {
+      margin: 0 0 12px;
+      font-size: 15px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    tr:last-child td { border-bottom: none; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-logo">M</div>
+      <div>
+        <h1>MantraIndic Demo Studio</h1>
+        <div class="subtitle">Japanese Manga &rarr; Hindi &amp; Telugu &bull; Bubble-Aware Typesetting</div>
+      </div>
+    </div>
+
+    <div class="kpi-strip">
+      <span class="pill info" id="pill-model">S2 Direct LLM</span>
+      <span class="pill good">HI Fit: 100.0%</span>
+      <span class="pill good">TE Fit: 100.0% (99.6% OCR)</span>
+      <span class="pill good">Bubble Proxy: 90.2%</span>
+      <span class="pill">OCR CER: 0.0285</span>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="showcase">Showcase Gallery</button>
+      <button class="tab-btn" data-tab="live">Live Runner</button>
+      <button class="tab-btn" data-tab="benchmarks">Benchmarks</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- TAB 1: SHOWCASE GALLERY -->
+    <section id="tab-showcase" class="tab-panel active">
+      <div class="toolbar">
+        <div class="chip-row" id="showcase-chips"></div>
+        <div class="controls">
+          <select id="showcase-layout">
+            <option value="3">3-Up: Original | Hindi | Telugu</option>
+            <option value="2-hi">2-Up: Original | Hindi</option>
+            <option value="2-te">2-Up: Original | Telugu</option>
+          </select>
+          <label class="toggle">
+            <input type="checkbox" id="showcase-overlay" checked />
+            Show Bubble Overlays
+          </label>
+        </div>
+      </div>
+
+      <div class="workspace-grid">
+        <div id="showcase-compare" class="compare-grid cols-3"></div>
+        <aside class="inspector" id="showcase-inspector"></aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: LIVE PIPELINE RUNNER -->
+    <section id="tab-live" class="tab-panel">
+      <div class="live-form">
+        <div class="field">
+          <label>Book Filter</label>
+          <select id="live-book"></select>
+        </div>
+        <div class="field">
+          <label>OpenMantra Page (<span id="live-cache-hint"></span>)</label>
+          <select id="live-page"></select>
+        </div>
+        <div class="field">
+          <label>Or Upload Custom Manga Page (PNG/JPG)</label>
+          <label class="dropzone" id="upload-zone">
+            <span id="upload-label">Choose or drop image...</span>
+            <span class="pill" id="clear-upload" style="display:none;">Clear</span>
+            <input type="file" id="upload-input" accept="image/png,image/jpeg,image/webp" hidden />
+          </label>
+        </div>
+        <div class="field">
+          <label>Target Language &amp; System</label>
+          <div style="display:flex; gap:8px;">
+            <select id="live-lang" style="flex:1;">
+              <option value="both">Both (HI + TE)</option>
+              <option value="hi">Hindi (hi)</option>
+              <option value="te">Telugu (te)</option>
+            </select>
+            <select id="live-system" style="flex:1;">
+              <option value="S2">S2 (Direct LLM)</option>
+              <option value="S1">S1 (Pivot + IndicTrans2)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Options</label>
+          <div style="display:flex; gap:12px; flex-wrap:wrap; padding: 6px 0;">
+            <label class="toggle"><input type="checkbox" id="live-oracle-boxes" /> Oracle Boxes</label>
+            <label class="toggle"><input type="checkbox" id="live-oracle-ja" /> Oracle JA</label>
+            <label class="toggle"><input type="checkbox" id="live-overlay" checked /> Overlays</label>
+          </div>
+        </div>
+        <div class="field">
+          <button class="primary" id="run-btn">Run Translation</button>
+        </div>
+      </div>
+
+      <div id="live-status" class="status-banner"></div>
+
+      <div class="workspace-grid">
+        <div id="live-compare" class="compare-grid cols-3">
+          <div class="card-section" style="grid-column: 1 / -1; text-align:center; color: var(--muted);">
+            Select a cached OpenMantra page (~4s) or upload any manga page above, then click <strong>Run Translation</strong>.
+          </div>
+        </div>
+        <aside class="inspector" id="live-inspector"></aside>
+      </div>
+    </section>
+
+    <!-- TAB 3: BENCHMARKS & ABLATIONS -->
+    <section id="tab-benchmarks" class="tab-panel">
+      <div class="card-section">
+        <h2>Phase 2 &rarr; Phase 3 Iterative Progression (225 Gold Regions)</h2>
+        <table id="tbl-ablations"></table>
+      </div>
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px;">
+        <div class="card-section">
+          <h2>System Comparison (`S1` vs `S2` vs `S3`, Corpus / Macro)</h2>
+          <table id="tbl-systems"></table>
+        </div>
+        <div class="card-section">
+          <h2>5-Fold Upstream Stages (OCR &amp; Detection)</h2>
+          <table id="tbl-upstream"></table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      bootstrap: null,
+      showcaseIdx: 0,
+      showcaseSelectedIdx: 0,
+      showcaseInspectLang: "hi",
+      liveResult: null,
+      liveSelectedIdx: 0,
+      liveInspectLang: "hi",
+      uploadBase64: null,
+      uploadName: "",
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    // Tab switching
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        $("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function renderOverlaySvg(regions, w, h, selectedIdx, onSelect) {
+      if (!w || !h || !regions || !regions.length) return "";
+      const rects = regions.map((r, idx) => {
+        const [bx0, by0, bx1, by1] = r.box || [0, 0, 0, 0];
+        const [fx0, fy0, fx1, fy1] = r.fit_rect || [0, 0, 0, 0];
+        const active = idx === selectedIdx;
+        const fitColor = r.overflow ? "#f87171" : "#34d399";
+        const strokeW = active ? Math.max(3, Math.round(w * 0.005)) : Math.max(1.5, Math.round(w * 0.0025));
+        const fill = active ? "rgba(79, 143, 247, 0.16)" : "rgba(0,0,0,0.01)";
+        return `
+          <rect x="${bx0}" y="${by0}" width="${Math.max(1, bx1 - bx0)}" height="${Math.max(1, by1 - by0)}"
+                fill="none" stroke="#4f8ff7" stroke-width="${strokeW * 0.7}" stroke-dasharray="6 4" opacity="${active ? 0.95 : 0.45}" />
+          <rect class="hit" data-idx="${idx}" x="${fx0}" y="${fy0}" width="${Math.max(1, fx1 - fx0)}" height="${Math.max(1, fy1 - fy0)}"
+                fill="${fill}" stroke="${fitColor}" stroke-width="${strokeW}" opacity="${active ? 1 : 0.7}" />
+        `;
+      }).join("");
+      return `<svg class="overlay" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${rects}</svg>`;
+    }
+
+    function buildCompareView(containerEl, inspectorEl, item, layoutVal, showOverlay, selectedIdx, inspectLang, onSelectFn) {
+      if (!item) {
+        containerEl.innerHTML = `<div class="card-section">No rendered pages available.</div>`;
+        inspectorEl.innerHTML = "";
+        return;
+      }
+
+      const showHi = (layoutVal === "3" || layoutVal === "2-hi") && item.langs.hi;
+      const showTe = (layoutVal === "3" || layoutVal === "2-te") && item.langs.te;
+      const cols = (showHi && showTe) ? "cols-3" : "cols-2";
+      containerEl.className = `compare-grid ${cols}`;
+
+      let activeLang = item.langs[inspectLang] ? inspectLang : (item.langs.hi ? "hi" : "te");
+      if (layoutVal === "2-hi" && item.langs.hi) activeLang = "hi";
+      if (layoutVal === "2-te" && item.langs.te) activeLang = "te";
+      const activeData = activeLang ? item.langs[activeLang].data : null;
+      const activeRegions = activeData ? activeData.regions : [];
+
+      const cards = [];
+      if (item.original_url) {
+        cards.push(`
+          <div class="page-card">
+            <div class="page-card-head">
+              <span>Original Japanese (${esc(item.page_id)})</span>
+              <span class="pill">${activeRegions.length} regions</span>
+            </div>
+            <div class="page-stage">
+              <img src="${esc(item.original_url)}" alt="Original Japanese" />
+              ${showOverlay ? renderOverlaySvg(activeRegions, item.width, item.height, selectedIdx) : ""}
+            </div>
+          </div>
+        `);
+      }
+
+      for (const [lg, label] of [["hi", "Hindi (Devanagari)"], ["te", "Telugu"]]) {
+        if ((lg === "hi" && !showHi) || (lg === "te" && !showTe)) continue;
+        const entry = item.langs[lg];
+        const regs = entry.data.regions || [];
+        const ovCount = regs.filter((r) => r.overflow).length;
+        const badgeCls = ovCount === 0 ? "good" : "warn";
+        cards.push(`
+          <div class="page-card">
+            <div class="page-card-head">
+              <span>${label} &bull; ${esc(entry.data.system || "S2")}</span>
+              <span class="pill ${badgeCls}">${ovCount} overflows</span>
+            </div>
+            <div class="page-stage" data-lang="${lg}">
+              <img src="${esc(entry.image_url)}" alt="${label}" />
+              ${showOverlay ? renderOverlaySvg(regs, item.width, item.height, selectedIdx) : ""}
+            </div>
+          </div>
+        `);
+      }
+
+      containerEl.innerHTML = cards.join("");
+      containerEl.querySelectorAll("svg.overlay rect.hit").forEach((el) => {
+        el.addEventListener("click", () => {
+          const idx = Number(el.dataset.idx);
+          const stage = el.closest(".page-stage");
+          const lg = stage && stage.dataset.lang ? stage.dataset.lang : activeLang;
+          onSelectFn(idx, lg);
+        });
+      });
+
+      renderInspector(inspectorEl, item, activeLang, selectedIdx, onSelectFn);
+    }
+
+    function renderInspector(el, item, activeLang, selectedIdx, onSelectFn) {
+      const hasHi = Boolean(item.langs.hi);
+      const hasTe = Boolean(item.langs.te);
+      const langSwitch = (hasHi && hasTe) ? `
+        <div class="tabs" style="margin-bottom:10px;">
+          <button class="tab-btn ${activeLang === "hi" ? "active" : ""}" data-il="hi">Hindi</button>
+          <button class="tab-btn ${activeLang === "te" ? "active" : ""}" data-il="te">Telugu</button>
+        </div>` : "";
+
+      const regs = activeLang && item.langs[activeLang] ? item.langs[activeLang].data.regions || [] : [];
+      const reg = regs[selectedIdx];
+
+      let detailHtml = `<div class="inspector-empty">Click any bubble box or row below to inspect OCR, candidates, and font sizing.</div>`;
+      if (reg) {
+        const fw = (reg.fit_rect[2] - reg.fit_rect[0]);
+        const fh = (reg.fit_rect[3] - reg.fit_rect[1]);
+        const tm = reg.timings_ms || {};
+        const candsHtml = (reg.candidates || []).map((c, ci) => `
+          <div class="cand-item ${ci === reg.chosen_rank ? "chosen" : ""}">
+            <span class="mono" style="color:var(--muted)">#${ci + 1}</span> ${esc(c)}
+          </div>
+        `).join("") || `<div class="muted">No candidates</div>`;
+
+        detailHtml = `
+          <div class="kv">
+            <div class="k">Region ID</div><div class="v mono">${esc(reg.region_id)}</div>
+            <div class="k">Type / Font</div><div class="v"><span class="pill">${esc(reg.interior_kind)}</span> <span class="pill ${reg.overflow ? "warn" : "good"}">${reg.font_px} px ${reg.overflow ? "(overflow)" : "(fit)"}</span></div>
+            <div class="k">Fit Rect</div><div class="v mono">${fw} &times; ${fh} px</div>
+            <div class="k">OCR JA</div><div class="v">${esc(reg.text_ja || "(empty)")}</div>
+            <div class="k">Selected</div><div class="v"><strong>${esc(reg.text_target || "")}</strong></div>
+            <div class="k">Timings</div><div class="v mono">det ${tm.detect ?? 0}ms &bull; ocr ${tm.ocr ?? 0}ms &bull; tr ${tm.translate ?? 0}ms &bull; ts ${tm.typeset ?? 0}ms</div>
+          </div>
+          <div style="font-size:12px; color:var(--muted); font-weight:600;">Candidates (rank #${(reg.chosen_rank ?? 0) + 1} chosen)</div>
+          <div class="cand-list">${candsHtml}</div>
+        `;
+      }
+
+      const listHtml = regs.map((r, idx) => `
+        <div class="region-row ${idx === selectedIdx ? "active" : ""}" data-idx="${idx}">
+          <span class="mono" style="color:var(--muted);">#${idx + 1}</span>
+          <span class="txt">${esc(r.text_target || r.text_ja)}</span>
+          <span class="pill ${r.overflow ? "warn" : "good"}" style="padding:2px 7px;font-size:11px;">${r.font_px}px</span>
+        </div>
+      `).join("");
+
+      el.innerHTML = `
+        <h3>Bubble Inspector <span class="mono" style="color:var(--muted);">${regs.length} regions</span></h3>
+        ${langSwitch}
+        ${detailHtml}
+        <div style="font-size:12px; color:var(--muted); font-weight:600; margin-top:14px;">All Regions</div>
+        <div class="region-list">${listHtml}</div>
+      `;
+
+      el.querySelectorAll("[data-il]").forEach((btn) => {
+        btn.addEventListener("click", () => onSelectFn(selectedIdx, btn.dataset.il));
+      });
+      el.querySelectorAll(".region-row").forEach((row) => {
+        row.addEventListener("click", () => onSelectFn(Number(row.dataset.idx), activeLang));
+      });
+    }
+
+    function refreshShowcase() {
+      const items = state.bootstrap?.showcase || [];
+      const chipsEl = $("showcase-chips");
+      chipsEl.innerHTML = items.map((it, idx) => `
+        <button class="chip ${idx === state.showcaseIdx ? "active" : ""}" data-idx="${idx}">
+          ${esc(it.page_id)} <span style="opacity:0.75;font-size:11px;">(${esc(it.source === "phase4_demo" ? "Phase 4" : "Phase 3")})</span>
+        </button>
+      `).join("");
+      chipsEl.querySelectorAll(".chip").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.showcaseIdx = Number(btn.dataset.idx);
+          state.showcaseSelectedIdx = 0;
+          refreshShowcase();
+        });
+      });
+
+      const current = items[state.showcaseIdx];
+      buildCompareView(
+        $("showcase-compare"),
+        $("showcase-inspector"),
+        current,
+        $("showcase-layout").value,
+        $("showcase-overlay").checked,
+        state.showcaseSelectedIdx,
+        state.showcaseInspectLang,
+        (idx, lg) => {
+          state.showcaseSelectedIdx = idx;
+          if (lg) state.showcaseInspectLang = lg;
+          refreshShowcase();
+        }
+      );
+    }
+
+    $("showcase-layout").addEventListener("change", refreshShowcase);
+    $("showcase-overlay").addEventListener("change", refreshShowcase);
+
+    function populateLiveSelectors() {
+      const bs = state.bootstrap;
+      const books = ["ALL", ...(bs.books || [])];
+      $("live-book").innerHTML = books.map((b) => `<option value="${esc(b)}">${esc(b === "ALL" ? "All 5 Books (214 pages)" : b)}</option>`).join("");
+      updatePageDropdown();
+    }
+
+    function updatePageDropdown() {
+      const book = $("live-book").value;
+      const pages = (state.bootstrap?.pages || []).filter((p) => book === "ALL" || p.book_title === book);
+      $("live-page").innerHTML = pages.map((p) => {
+        const tag = p.detect_cached ? "⚡ cached ~4s" : "CPU ~98s";
+        return `<option value="${esc(p.page_id)}">${esc(p.page_id)} (${p.region_count} reg &bull; ${tag})</option>`;
+      }).join("");
+      updateCacheHint();
+    }
+
+    function updateCacheHint() {
+      const pid = $("live-page").value;
+      const p = (state.bootstrap?.pages || []).find((x) => x.page_id === pid);
+      $("live-cache-hint").textContent = p?.detect_cached ? "⚡ detect cached (~4s)" : "uncached detect (~98s CPU)";
+    }
+
+    $("live-book").addEventListener("change", updatePageDropdown);
+    $("live-page").addEventListener("change", updateCacheHint);
+
+    // Upload handling
+    const uploadInput = $("upload-input");
+    const uploadZone = $("upload-zone");
+    function setUploadFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.uploadBase64 = reader.result;
+        state.uploadName = file.name;
+        $("upload-label").textContent = file.name;
+        uploadZone.classList.add("has-file");
+        $("clear-upload").style.display = "inline-block";
+        $("live-oracle-boxes").disabled = true;
+        $("live-oracle-ja").disabled = true;
+      };
+      reader.readAsDataURL(file);
+    }
+    uploadInput.addEventListener("change", (e) => setUploadFile(e.target.files[0]));
+    uploadZone.addEventListener("dragover", (e) => { e.preventDefault(); uploadZone.style.borderColor = "var(--accent)"; });
+    uploadZone.addEventListener("dragleave", () => { uploadZone.style.borderColor = ""; });
+    uploadZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      uploadZone.style.borderColor = "";
+      if (e.dataTransfer.files[0]) setUploadFile(e.dataTransfer.files[0]);
+    });
+    $("clear-upload").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      state.uploadBase64 = null;
+      state.uploadName = "";
+      uploadInput.value = "";
+      $("upload-label").textContent = "Choose or drop image...";
+      uploadZone.classList.remove("has-file");
+      $("clear-upload").style.display = "none";
+      $("live-oracle-boxes").disabled = false;
+      $("live-oracle-ja").disabled = false;
+    });
+
+    function refreshLiveOutput() {
+      if (!state.liveResult) return;
+      const langVal = $("live-lang").value;
+      const layoutVal = langVal === "both" ? "3" : `2-${langVal}`;
+      buildCompareView(
+        $("live-compare"),
+        $("live-inspector"),
+        state.liveResult,
+        layoutVal,
+        $("live-overlay").checked,
+        state.liveSelectedIdx,
+        state.liveInspectLang,
+        (idx, lg) => {
+          state.liveSelectedIdx = idx;
+          if (lg) state.liveInspectLang = lg;
+          refreshLiveOutput();
+        }
+      );
+    }
+    $("live-overlay").addEventListener("change", refreshLiveOutput);
+
+    $("run-btn").addEventListener("click", async () => {
+      const btn = $("run-btn");
+      const statusEl = $("live-status");
+      btn.disabled = true;
+      const t0 = performance.now();
+      const timer = setInterval(() => {
+        const sec = ((performance.now() - t0) / 1000).toFixed(1);
+        statusEl.className = "status-banner show";
+        statusEl.innerHTML = `<span>Running Detect &rarr; Bubble &rarr; OCR &rarr; Translate &rarr; Typeset...</span><span class="mono">${sec}s</span>`;
+      }, 200);
+
+      try {
+        const body = {
+          page_id: $("live-page").value,
+          lang: $("live-lang").value,
+          system: $("live-system").value,
+          oracle_boxes: $("live-oracle-boxes").checked,
+          oracle_ja: $("live-oracle-ja").checked,
+        };
+        if (state.uploadBase64) {
+          body.image_base64 = state.uploadBase64;
+        }
+        const resp = await fetch("/api/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+        state.liveResult = data;
+        state.liveSelectedIdx = 0;
+        state.liveInspectLang = data.langs.hi ? "hi" : "te";
+        refreshLiveOutput();
+        const sec = ((performance.now() - t0) / 1000).toFixed(2);
+        statusEl.className = "status-banner show";
+        statusEl.innerHTML = `<span>Completed <strong>${esc(data.page_id)}</strong></span><span class="mono">${sec}s</span>`;
+      } catch (err) {
+        statusEl.className = "status-banner show err";
+        statusEl.textContent = `Error: ${err.message}`;
+      } finally {
+        clearInterval(timer);
+        btn.disabled = false;
+      }
+    });
+
+    function renderBenchmarks() {
+      const bm = state.bootstrap?.benchmarks || {};
+      const abl = bm.ablations || [];
+      $("tbl-ablations").innerHTML = `
+        <thead><tr><th>Stage</th><th>Bubble Proxy</th><th>HI Fit (Med)</th><th>TE Fit (Med)</th><th>HI chrF++</th><th>TE chrF++</th></tr></thead>
+        <tbody>${abl.map((r) => `
+          <tr>
+            <td><strong>${esc(r.stage)}</strong></td>
+            <td class="mono">${esc(r.bubble_proxy)}</td>
+            <td class="mono">${esc(r.hi_fit)}</td>
+            <td class="mono">${esc(r.te_fit)}</td>
+            <td class="mono">${esc(r.hi_chrf)}</td>
+            <td class="mono">${esc(r.te_chrf)}</td>
+          </tr>`).join("")}
+        </tbody>
+      `;
+
+      const tr = bm.translate || {};
+      const pick = (rows) => (rows || []).filter((r) => r.scope === "ALL_CORPUS");
+      const sysRows = [
+        ...pick(tr.hi_oracle).map((r) => ({ ...r, mode: "Oracle JA" })),
+        ...pick(tr.hi_ocr).map((r) => ({ ...r, mode: "Non-Oracle OCR" })),
+        ...pick(tr.te_oracle).map((r) => ({ ...r, mode: "Oracle JA" })),
+        ...pick(tr.te_ocr).map((r) => ({ ...r, mode: "Non-Oracle OCR" })),
+      ];
+      $("tbl-systems").innerHTML = `
+        <thead><tr><th>System</th><th>Lang</th><th>Mode</th><th>chrF++</th><th>Fit Rate</th><th>Font</th></tr></thead>
+        <tbody>${sysRows.map((r) => `
+          <tr>
+            <td><strong>${esc(r.system)}</strong></td>
+            <td class="mono">${esc(r.lang)}</td>
+            <td>${esc(r.mode)}</td>
+            <td class="mono">${esc(r.chrf_pp)}</td>
+            <td class="mono">${(Number(r.fit_rate) * 100).toFixed(2)}%</td>
+            <td class="mono">${esc(r.median_font_px)} px</td>
+          </tr>`).join("")}
+        </tbody>
+      `;
+
+      const ocr = bm.ocr || {};
+      const det = bm.detect || [];
+      const ocrRows = (ocr.folds || []).map((f) => {
+        const d = det.find((x) => Number(x.fold) === Number(f.fold)) || {};
+        return `
+          <tr>
+            <td class="mono">${f.fold}</td>
+            <td>${esc(d.test_book || `fold_${f.fold}`)}</td>
+            <td class="mono">${f.regions}</td>
+            <td class="mono">${f.cer}</td>
+            <td class="mono">${(f.exact_rate * 100).toFixed(2)}%</td>
+            <td class="mono">${d.mean_centre_hit_recall ?? "-"}</td>
+          </tr>`;
+      }).join("");
+      $("tbl-upstream").innerHTML = `
+        <thead><tr><th>Fold</th><th>Book</th><th>OCR N</th><th>OCR CER</th><th>OCR Exact</th><th>Detect Centre Hit</th></tr></thead>
+        <tbody>
+          ${ocrRows}
+          <tr>
+            <td colspan="2"><strong>Total / Mean</strong></td>
+            <td class="mono"><strong>${ocr.total_regions ?? 0}</strong></td>
+            <td class="mono"><strong>${ocr.cer ?? "-"}</strong></td>
+            <td class="mono"><strong>${ocr.exact_rate ? (ocr.exact_rate * 100).toFixed(2) + "%" : "-"}</strong></td>
+            <td class="mono"><strong>IoU&ge;0.1 F1: 0.9752</strong></td>
+          </tr>
+        </tbody>
+      `;
+    }
+
+    async function init() {
+      const resp = await fetch("/api/bootstrap");
+      state.bootstrap = await resp.json();
+      $("pill-model").textContent = `${state.bootstrap.llm_model} • ${state.bootstrap.gemini_available ? "API Ready" : "No API Key"}`;
+      refreshShowcase();
+      populateLiveSelectors();
+      renderBenchmarks();
+    }
+
+    init().catch((err) => {
+      document.body.insertAdjacentHTML("afterbegin", `<div class="status-banner show err">Failed to load bootstrap: ${esc(err.message)}</div>`);
+    });
+  </script>
+</body>
+</html>

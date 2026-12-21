@@ -39,6 +39,11 @@ pytest -q
 
 ## CLI Usage
 
+Launch the interactive presentation Demo Web UI (`http://127.0.0.1:8765`):
+```powershell
+python -m mantraindic.cli demo
+```
+
 Run end-to-end on one page (non-oracle by default):
 ```powershell
 python -m mantraindic.cli run --page balloon_dream:002 --lang hi --system S2 --out outputs/demo
