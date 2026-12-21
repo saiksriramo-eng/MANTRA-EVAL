@@ -228,6 +228,11 @@ class DemoService:
 
     def get_bootstrap_payload(self) -> dict[str, Any]:
         """Return initial state for the frontend SPA."""
+        showcase = self.get_showcase_items()
+        demo_by_book: dict[str, list[str]] = {}
+        for item in showcase:
+            demo_by_book.setdefault(item["book_title"], []).append(item["page_id"])
+
         pages_meta = [
             {
                 "page_id": p.page_id,
@@ -239,12 +244,35 @@ class DemoService:
             for p in self._pages
         ]
         books = sorted({p.book_title for p in self._pages})
+
+        by_book: dict[str, list[PageRecord]] = {}
+        for p in self._pages:
+            by_book.setdefault(p.book_title, []).append(p)
+
+        book_cards = []
+        for b in books:
+            ps = by_book[b]
+            cover_page = ps[0]
+            book_cards.append(
+                {
+                    "book_title": b,
+                    "display_title": b.replace("_", " ").title(),
+                    "cover_url": f"/api/image?scope=dataset&page={cover_page.page_id}",
+                    "cover_page_id": cover_page.page_id,
+                    "page_count": len(ps),
+                    "region_count": sum(len(x.regions) for x in ps),
+                    "cached_count": sum(1 for x in ps if self._is_detect_cached(x.page_id)),
+                    "demo_pages": demo_by_book.get(b, []),
+                }
+            )
+
         return {
             "llm_model": self.cfg.get("translate", {}).get("llm_model", "gemini-3.5-flash-lite"),
             "gemini_available": bool(os.environ.get("GEMINI_API_KEY", "").strip()),
             "books": books,
+            "book_cards": book_cards,
             "pages": pages_meta,
-            "showcase": self.get_showcase_items(),
+            "showcase": showcase,
             "benchmarks": self.get_benchmarks(),
         }
 
@@ -393,6 +421,16 @@ def create_demo_server(
                     "text/html; charset=utf-8",
                     index_file.read_bytes(),
                 )
+                return
+
+            if parsed.path == "/favicon.ico":
+                svg = (
+                    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>"
+                    "<rect width='32' height='32' rx='6' fill='#e50914'/>"
+                    "<text x='16' y='22' text-anchor='middle' font-size='18' font-weight='bold' fill='#fff' font-family='sans-serif'>M</text>"
+                    "</svg>"
+                ).encode("utf-8")
+                self._send_bytes(HTTPStatus.OK, "image/svg+xml", svg)
                 return
 
             if parsed.path == "/api/bootstrap":

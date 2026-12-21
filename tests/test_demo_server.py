@@ -116,6 +116,8 @@ translate:
             assert r.status == 200
             bs = json.loads(r.read().decode("utf-8"))
             assert bs["books"] == ["demo_book"]
+            assert len(bs["book_cards"]) == 1
+            assert bs["book_cards"][0]["cover_page_id"] == "demo_book:000"
             assert len(bs["pages"]) == 1
             assert bs["pages"][0]["page_id"] == "demo_book:000"
 

@@ -3,215 +3,487 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MantraIndic — Manga Translation & Indic Typesetting Demo</title>
+  <title>MantraIndic Demo Studio — Manga Reader &amp; Translation Lab</title>
   <style>
     :root {
-      --bg: #0b0f17;
-      --surface: #131926;
-      --surface-2: #1a2234;
-      --border: #263147;
-      --text: #e6edf7;
-      --muted: #8b9bb4;
-      --accent: #4f8ff7;
-      --accent-soft: rgba(79, 143, 247, 0.16);
-      --green: #34d399;
-      --green-soft: rgba(52, 211, 153, 0.16);
-      --amber: #fbbf24;
-      --amber-soft: rgba(251, 191, 36, 0.16);
-      --red: #f87171;
+      --bg: #0c0c0f;
+      --bg-elev: #14141a;
+      --surface: #181820;
+      --surface-2: #20202b;
+      --border: #2c2c3a;
+      --text: #f5f6fa;
+      --muted: #9ca3b4;
+      --crimson: #e50914;
+      --crimson-hi: #ff2a3c;
+      --crimson-soft: rgba(229, 9, 20, 0.16);
+      --mint: #00dc64;
+      --mint-soft: rgba(0, 220, 100, 0.15);
+      --blue: #3b82f6;
+      --blue-soft: rgba(59, 130, 246, 0.16);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --red: #ef4444;
       --radius: 10px;
     }
 
     * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
     body {
-      margin: 0;
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       line-height: 1.45;
+      overflow-x: hidden;
     }
 
-    header {
+    .topbar {
       position: sticky;
       top: 0;
-      z-index: 50;
-      background: rgba(11, 15, 23, 0.94);
-      backdrop-filter: blur(10px);
+      z-index: 80;
+      background: rgba(12, 12, 15, 0.94);
+      backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 24px;
+      padding: 0 24px;
+      height: 60px;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 16px;
     }
 
     .brand {
       display: flex;
       align-items: center;
       gap: 12px;
+      cursor: pointer;
+      text-decoration: none;
+      color: inherit;
     }
-    .brand-logo {
-      width: 34px;
-      height: 34px;
-      border-radius: 8px;
-      background: linear-gradient(135deg, #4f8ff7, #7c3aed);
-      display: grid;
-      place-items: center;
+    .brand-badge {
+      background: var(--crimson);
+      color: #fff;
+      font-weight: 900;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      padding: 6px 10px;
+      border-radius: 6px;
+      box-shadow: 0 4px 14px rgba(229, 9, 20, 0.35);
+    }
+    .brand-title {
       font-weight: 800;
       font-size: 16px;
-      color: #fff;
+      letter-spacing: -0.02em;
     }
-    .brand h1 {
-      margin: 0;
-      font-size: 17px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-    }
-    .brand .subtitle {
-      font-size: 12px;
+    .brand-sub {
+      font-size: 11.5px;
       color: var(--muted);
+      display: block;
+      margin-top: -2px;
     }
 
-    .kpi-strip {
+    .nav-links {
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
       align-items: center;
+      gap: 4px;
+      height: 100%;
     }
-    .pill {
-      font-size: 12px;
-      padding: 4px 10px;
+    .nav-btn {
+      position: relative;
+      height: 100%;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 0 14px;
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+    .nav-btn:hover { color: var(--text); }
+    .nav-btn.active { color: #fff; }
+    .nav-btn.active::after {
+      content: "";
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 0;
+      height: 3px;
+      background: var(--crimson);
+      border-radius: 3px 3px 0 0;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 9px;
       border-radius: 999px;
       background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--text);
       white-space: nowrap;
     }
-    .pill.good { border-color: rgba(52, 211, 153, 0.45); background: var(--green-soft); color: #a7f3d0; }
-    .pill.info { border-color: rgba(79, 143, 247, 0.45); background: var(--accent-soft); color: #bfdbfe; }
-    .pill.warn { border-color: rgba(251, 191, 36, 0.45); background: var(--amber-soft); color: #fde68a; }
+    .badge.mint { background: var(--mint-soft); border-color: rgba(0, 220, 100, 0.4); color: #6ee7b7; }
+    .badge.crimson { background: var(--crimson-soft); border-color: rgba(229, 9, 20, 0.45); color: #fca5a5; }
+    .badge.blue { background: var(--blue-soft); border-color: rgba(59, 130, 246, 0.45); color: #93c5fd; }
+    .badge.amber { background: var(--amber-soft); border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
 
-    .tabs {
-      display: flex;
-      gap: 6px;
-      background: var(--surface);
-      padding: 4px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-    }
-    .tab-btn {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      padding: 7px 14px;
-      border-radius: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .tab-btn:hover { color: var(--text); }
-    .tab-btn.active { background: var(--accent); color: #fff; }
-
-    main {
-      max-width: 1600px;
+    .container {
+      max-width: 1560px;
       margin: 0 auto;
-      padding: 18px 24px 36px;
+      padding: 20px 24px 48px;
     }
-
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
 
-    .toolbar {
-      background: var(--surface);
+    .hero {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px 16px;
-      display: flex;
-      flex-wrap: wrap;
+      background: linear-gradient(120deg, #16161f 0%, #1c1016 55%, #121722 100%);
+      padding: 28px 32px;
+      margin-bottom: 26px;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 24px;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
     }
-
-    .chip-row {
-      display: flex;
-      flex-wrap: wrap;
+    @media (max-width: 960px) { .hero { grid-template-columns: 1fr; } }
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
       gap: 8px;
-      align-items: center;
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--mint);
+      margin-bottom: 8px;
     }
-    .chip {
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      cursor: pointer;
-      transition: 0.15s ease;
+    .hero h2 {
+      margin: 0 0 10px;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.18;
     }
-    .chip:hover { border-color: var(--accent); }
-    .chip.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-      font-weight: 600;
+    .hero p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+      max-width: 640px;
     }
-
-    .controls {
+    .hero-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
       align-items: center;
-      font-size: 13px;
     }
-    select, button.primary, button.secondary {
+    .btn {
+      border: 1px solid var(--border);
       background: var(--surface-2);
       color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 7px 12px;
-      font-size: 13px;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
     }
-    button.primary {
-      background: var(--accent);
-      border-color: var(--accent);
+    .btn:hover { border-color: #4b5563; transform: translateY(-1px); }
+    .btn.primary {
+      background: var(--crimson);
+      border-color: var(--crimson);
       color: #fff;
+      box-shadow: 0 4px 16px rgba(229, 9, 20, 0.3);
+    }
+    .btn.primary:hover { background: var(--crimson-hi); border-color: var(--crimson-hi); }
+    .btn.mint {
+      background: var(--mint);
+      border-color: var(--mint);
+      color: #051b0e;
+      font-weight: 700;
+    }
+    .btn:disabled { opacity: 0.5; cursor: wait; transform: none; }
+
+    .hero-kpis {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .kpi-card {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .kpi-card .val {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #fff;
+    }
+    .kpi-card .val.mint { color: var(--mint); }
+    .kpi-card .lbl {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin: 8px 0 14px;
+      gap: 12px;
+    }
+    .section-head h3 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-head h3::before {
+      content: "";
+      display: inline-block;
+      width: 4px;
+      height: 18px;
+      background: var(--crimson);
+      border-radius: 2px;
+    }
+    .section-sub { font-size: 12.5px; color: var(--muted); }
+
+    .book-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+    @media (max-width: 1180px) { .book-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 680px) { .book-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    .book-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      display: flex;
+      flex-direction: column;
+    }
+    .book-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--crimson);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
+    }
+    .book-cover {
+      position: relative;
+      aspect-ratio: 3 / 4.2;
+      background: #08080b;
+      overflow: hidden;
+    }
+    .book-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      transition: transform 0.25s ease;
+      filter: contrast(1.03);
+    }
+    .book-card:hover .book-cover img { transform: scale(1.03); }
+    .book-cover::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(12, 12, 15, 0.92) 0%, rgba(12, 12, 15, 0.25) 45%, transparent 100%);
+    }
+    .cover-top-tags {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 2;
+      gap: 6px;
+    }
+    .tag-up {
+      background: var(--mint);
+      color: #031d0e;
+      font-weight: 900;
+      font-size: 10px;
+      padding: 3px 7px;
+      border-radius: 4px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .tag-lang {
+      background: rgba(12, 12, 15, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 4px;
+    }
+    .cover-bottom {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      z-index: 2;
+    }
+    .cover-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.2;
+    }
+    .cover-meta {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-top: 3px;
+    }
+    .book-foot {
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface-2);
+      border-top: 1px solid var(--border);
+    }
+
+    .updates-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 1080px) { .updates-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 680px) { .updates-grid { grid-template-columns: 1fr; } }
+
+    .update-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .update-card:hover {
+      border-color: var(--crimson);
+      background: var(--surface-2);
+    }
+    .update-thumb {
+      width: 64px;
+      height: 88px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: #08080b;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+    .update-info { flex: 1; min-width: 0; }
+    .update-title { font-weight: 700; font-size: 13.5px; margin-bottom: 4px; }
+    .update-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .reader-hud {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .seg {
+      display: inline-flex;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
     }
-    button.primary:disabled {
-      opacity: 0.55;
-      cursor: wait;
+    .seg button.active {
+      background: var(--crimson);
+      color: #fff;
+    }
+    select, input[type="text"] {
+      background: var(--bg-elev);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 12.5px;
     }
     label.toggle {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      cursor: pointer;
+      gap: 5px;
+      font-size: 12.5px;
       color: var(--muted);
-      font-size: 13px;
+      cursor: pointer;
       user-select: none;
     }
 
-    .workspace-grid {
+    .reader-layout {
       display: grid;
-      grid-template-columns: 1fr 350px;
+      grid-template-columns: 1fr 340px;
       gap: 16px;
       align-items: start;
     }
-    @media (max-width: 1180px) {
-      .workspace-grid { grid-template-columns: 1fr; }
+    .reader-layout.no-inspector {
+      grid-template-columns: 1fr;
+    }
+    @media (max-width: 1120px) {
+      .reader-layout { grid-template-columns: 1fr; }
     }
 
     .compare-grid {
       display: grid;
-      gap: 12px;
+      gap: 14px;
+      margin: 0 auto;
     }
     .compare-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .compare-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .compare-grid.cols-1 { grid-template-columns: minmax(0, 720px); justify-content: center; }
     @media (max-width: 900px) {
       .compare-grid.cols-3, .compare-grid.cols-2 { grid-template-columns: 1fr; }
     }
@@ -221,23 +493,21 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       overflow: hidden;
-      display: flex;
-      flex-direction: column;
     }
     .page-card-head {
-      padding: 9px 12px;
+      padding: 8px 12px;
+      background: var(--surface-2);
       border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 12.5px;
-      font-weight: 600;
-      background: var(--surface-2);
+      font-weight: 700;
     }
     .page-stage {
       position: relative;
       width: 100%;
-      background: #06080d;
+      background: #050507;
       overflow: hidden;
     }
     .page-stage img {
@@ -246,17 +516,88 @@
       height: auto;
       user-select: none;
     }
-    .page-stage svg.overlay {
+    .page-stage svg.overlay, .wipe-stage svg.overlay {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
       pointer-events: none;
+      z-index: 5;
     }
-    .page-stage svg.overlay rect.hit {
+    .page-stage svg.overlay rect.hit, .wipe-stage svg.overlay rect.hit {
       pointer-events: all;
       cursor: pointer;
     }
+
+    .wipe-wrap {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    .wipe-stage {
+      position: relative;
+      width: 100%;
+      background: #050507;
+      overflow: hidden;
+      cursor: ew-resize;
+      user-select: none;
+    }
+    .wipe-stage img.base {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .wipe-top {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      z-index: 2;
+    }
+    .wipe-top img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .wipe-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: var(--crimson);
+      z-index: 6;
+      pointer-events: none;
+      box-shadow: 0 0 12px rgba(229, 9, 20, 0.7);
+    }
+    .wipe-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--crimson);
+      border: 2px solid #fff;
+      color: #fff;
+      font-weight: 900;
+      font-size: 12px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    .wipe-label {
+      position: absolute;
+      top: 12px;
+      z-index: 7;
+      background: rgba(12, 12, 15, 0.85);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+    .wipe-label.left { left: 12px; }
+    .wipe-label.right { right: 12px; }
 
     .inspector {
       background: var(--surface);
@@ -268,6 +609,7 @@
       max-height: calc(100vh - 96px);
       overflow-y: auto;
     }
+    .inspector.hidden { display: none; }
     .inspector h3 {
       margin: 0 0 10px;
       font-size: 14px;
@@ -275,30 +617,17 @@
       justify-content: space-between;
       align-items: center;
     }
-    .inspector-empty {
-      color: var(--muted);
-      font-size: 13px;
-      padding: 18px 0;
-      text-align: center;
-      border: 1px dashed var(--border);
-      border-radius: 8px;
-    }
     .kv {
       display: grid;
-      grid-template-columns: 96px 1fr;
-      gap: 6px 10px;
+      grid-template-columns: 92px 1fr;
+      gap: 6px 8px;
       font-size: 12.5px;
       margin-bottom: 12px;
     }
     .kv .k { color: var(--muted); }
     .kv .v { word-break: break-word; }
 
-    .cand-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-top: 8px;
-    }
+    .cand-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
     .cand-item {
       padding: 7px 10px;
       border-radius: 7px;
@@ -307,16 +636,11 @@
       font-size: 13px;
     }
     .cand-item.chosen {
-      border-color: var(--green);
-      background: var(--green-soft);
+      border-color: var(--mint);
+      background: var(--mint-soft);
     }
 
-    .region-list {
-      margin-top: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
+    .region-list { margin-top: 12px; display: flex; flex-direction: column; gap: 5px; }
     .region-row {
       display: flex;
       justify-content: space-between;
@@ -330,13 +654,8 @@
       cursor: pointer;
     }
     .region-row:hover { border-color: var(--border); }
-    .region-row.active { border-color: var(--accent); background: var(--accent-soft); }
-    .region-row .txt {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      flex: 1;
-    }
+    .region-row.active { border-color: var(--crimson); background: var(--crimson-soft); }
+    .region-row .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
 
     .live-form {
       background: var(--surface);
@@ -345,34 +664,26 @@
       padding: 16px;
       margin-bottom: 16px;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 14px;
       align-items: end;
     }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .field label {
-      font-size: 12px;
-      color: var(--muted);
-      font-weight: 600;
-    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; color: var(--muted); font-weight: 600; }
     .dropzone {
       border: 1px dashed var(--border);
       border-radius: 8px;
-      padding: 8px 12px;
+      padding: 7px 11px;
       font-size: 12.5px;
       color: var(--muted);
-      background: var(--surface-2);
+      background: var(--bg-elev);
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
     }
-    .dropzone.has-file { border-color: var(--green); color: var(--text); }
+    .dropzone.has-file { border-color: var(--mint); color: var(--text); }
 
     .status-banner {
       padding: 10px 14px;
@@ -384,7 +695,7 @@
       display: none;
     }
     .status-banner.show { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .status-banner.err { border-color: rgba(248, 113, 113, 0.5); color: #fecaca; background: rgba(248, 113, 113, 0.12); }
+    .status-banner.err { border-color: rgba(239, 68, 68, 0.5); color: #fecaca; background: rgba(239, 68, 68, 0.12); }
 
     .card-section {
       background: var(--surface);
@@ -393,75 +704,124 @@
       padding: 16px;
       margin-bottom: 16px;
     }
-    .card-section h2 {
-      margin: 0 0 12px;
-      font-size: 15px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-    th, td {
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-    }
+    .card-section h3 { margin: 0 0 12px; font-size: 15px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
     th { color: var(--muted); font-weight: 600; font-size: 12px; }
     tr:last-child td { border-bottom: none; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <div class="brand-logo">M</div>
+  <header class="topbar">
+    <div class="brand" id="brand-home">
+      <div class="brand-badge">MANTRA+</div>
       <div>
-        <h1>MantraIndic Demo Studio</h1>
-        <div class="subtitle">Japanese Manga &rarr; Hindi &amp; Telugu &bull; Bubble-Aware Typesetting</div>
+        <span class="brand-title">MantraIndic Studio</span>
+        <span class="brand-sub">Japanese Manga &rarr; Hindi &amp; Telugu</span>
       </div>
     </div>
 
-    <div class="kpi-strip">
-      <span class="pill info" id="pill-model">S2 Direct LLM</span>
-      <span class="pill good">HI Fit: 100.0%</span>
-      <span class="pill good">TE Fit: 100.0% (99.6% OCR)</span>
-      <span class="pill good">Bubble Proxy: 90.2%</span>
-      <span class="pill">OCR CER: 0.0285</span>
-    </div>
-
-    <nav class="tabs">
-      <button class="tab-btn active" data-tab="showcase">Showcase Gallery</button>
-      <button class="tab-btn" data-tab="live">Live Runner</button>
-      <button class="tab-btn" data-tab="benchmarks">Benchmarks</button>
+    <nav class="nav-links">
+      <button class="nav-btn active" data-tab="library">Library &amp; Updates</button>
+      <button class="nav-btn" data-tab="reader">Manga Reader</button>
+      <button class="nav-btn" data-tab="live">Live Studio</button>
+      <button class="nav-btn" data-tab="benchmarks">Benchmarks</button>
     </nav>
+
+    <div class="header-meta">
+      <span class="badge mint">HI &bull; TE 100% Fit</span>
+      <span class="badge blue" id="pill-model">S2 Direct LLM</span>
+    </div>
   </header>
 
-  <main>
-    <!-- TAB 1: SHOWCASE GALLERY -->
-    <section id="tab-showcase" class="tab-panel active">
-      <div class="toolbar">
-        <div class="chip-row" id="showcase-chips"></div>
-        <div class="controls">
-          <select id="showcase-layout">
-            <option value="3">3-Up: Original | Hindi | Telugu</option>
-            <option value="2-hi">2-Up: Original | Hindi</option>
-            <option value="2-te">2-Up: Original | Telugu</option>
-          </select>
-          <label class="toggle">
-            <input type="checkbox" id="showcase-overlay" checked />
-            Show Bubble Overlays
-          </label>
+  <main class="container">
+    <!-- TAB 1: LIBRARY & UPDATES -->
+    <section id="tab-library" class="tab-panel active">
+      <div class="hero">
+        <div>
+          <div class="hero-eyebrow">&#9679; Phase 4 Production Showcase &bull; OpenMantra 5-Book Eval</div>
+          <h2>Read Japanese Manga in Natural Hindi &amp; Telugu</h2>
+          <p>
+            End-to-end ComicTextDetector, MangaOcr, and context-aware <strong>S2</strong> direct translation
+            rendered with Chromium HarfBuzz shaping and zero-overflow bubble fitting.
+          </p>
+          <div class="hero-actions">
+            <button class="btn primary" id="hero-read-btn">&#9654; Launch Manga Reader</button>
+            <button class="btn mint" id="hero-live-btn">&#9889; Translate Any Page</button>
+            <button class="btn" id="hero-bench-btn">View Phase 3 Metrics</button>
+          </div>
+        </div>
+        <div class="hero-kpis">
+          <div class="kpi-card">
+            <div class="val mint">100.0%</div>
+            <div class="lbl">Hindi &amp; Telugu Oracle Fit (225/225)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="val mint">99.56%</div>
+            <div class="lbl">Non-Oracle TE Fit (100% HI)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="val">90.17%</div>
+            <div class="lbl">5-Fold Bubble Proxy (+26.7 pts)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="val">0.0285</div>
+            <div class="lbl">5-Fold OCR CER (1,586 regions)</div>
+          </div>
         </div>
       </div>
 
-      <div class="workspace-grid">
-        <div id="showcase-compare" class="compare-grid cols-3"></div>
-        <aside class="inspector" id="showcase-inspector"></aside>
+      <div class="section-head">
+        <h3>Series Library (5 OpenMantra Titles)</h3>
+        <span class="section-sub">Click any series cover to read translated pages or run live inference</span>
+      </div>
+      <div id="book-shelf" class="book-grid"></div>
+
+      <div class="section-head">
+        <h3>Latest Rendered Chapters (Non-Oracle S2)</h3>
+        <span class="section-sub">Pre-rendered across all 5 books &bull; 0 overflows &bull; 0 script leaks</span>
+      </div>
+      <div id="updates-grid" class="updates-grid"></div>
+    </section>
+
+    <!-- TAB 2: MANGA READER -->
+    <section id="tab-reader" class="tab-panel">
+      <div class="reader-hud">
+        <div class="hud-group">
+          <button class="btn" id="reader-prev" title="Previous page (&larr;)">&lsaquo; Prev</button>
+          <select id="reader-page-select"></select>
+          <button class="btn" id="reader-next" title="Next page (&rarr;)">Next &rsaquo;</button>
+        </div>
+
+        <div class="hud-group">
+          <div class="seg" id="reader-mode-seg">
+            <button data-mode="wipe" class="active">Split Wipe</button>
+            <button data-mode="2">Spread 2-Up</button>
+            <button data-mode="3">3-Up Studio</button>
+            <button data-mode="1">Single</button>
+          </div>
+          <div class="seg" id="reader-lang-seg">
+            <button data-lang="hi" class="active">Hindi</button>
+            <button data-lang="te">Telugu</button>
+            <button data-lang="ja">Japanese</button>
+          </div>
+          <button class="btn" id="reader-rtl" title="Swap Left/Right in 2-Up Spread">RTL Spread: Off</button>
+        </div>
+
+        <div class="hud-group">
+          <label class="toggle"><input type="checkbox" id="reader-overlay" checked /> Bubble Boxes (O)</label>
+          <button class="btn" id="reader-toggle-inspector">Inspector: On (I)</button>
+        </div>
+      </div>
+
+      <div class="reader-layout" id="reader-layout">
+        <div id="reader-stage-host"></div>
+        <aside class="inspector" id="reader-inspector"></aside>
       </div>
     </section>
 
-    <!-- TAB 2: LIVE PIPELINE RUNNER -->
+    <!-- TAB 3: LIVE STUDIO -->
     <section id="tab-live" class="tab-panel">
       <div class="live-form">
         <div class="field">
@@ -473,15 +833,15 @@
           <select id="live-page"></select>
         </div>
         <div class="field">
-          <label>Or Upload Custom Manga Page (PNG/JPG)</label>
+          <label>Or Upload Custom Page (PNG/JPG)</label>
           <label class="dropzone" id="upload-zone">
-            <span id="upload-label">Choose or drop image...</span>
-            <span class="pill" id="clear-upload" style="display:none;">Clear</span>
+            <span id="upload-label">Drop or choose image...</span>
+            <span class="badge" id="clear-upload" style="display:none;">Clear</span>
             <input type="file" id="upload-input" accept="image/png,image/jpeg,image/webp" hidden />
           </label>
         </div>
         <div class="field">
-          <label>Target Language &amp; System</label>
+          <label>Language &amp; System</label>
           <div style="display:flex; gap:8px;">
             <select id="live-lang" style="flex:1;">
               <option value="both">Both (HI + TE)</option>
@@ -495,43 +855,58 @@
           </div>
         </div>
         <div class="field">
-          <label>Options</label>
-          <div style="display:flex; gap:12px; flex-wrap:wrap; padding: 6px 0;">
+          <label>Reader Mode &amp; Oracles</label>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; padding: 4px 0;">
             <label class="toggle"><input type="checkbox" id="live-oracle-boxes" /> Oracle Boxes</label>
             <label class="toggle"><input type="checkbox" id="live-oracle-ja" /> Oracle JA</label>
             <label class="toggle"><input type="checkbox" id="live-overlay" checked /> Overlays</label>
           </div>
         </div>
         <div class="field">
-          <button class="primary" id="run-btn">Run Translation</button>
+          <button class="btn primary" id="run-btn" style="justify-content:center;">&#9889; Run Live Pipeline</button>
         </div>
       </div>
 
       <div id="live-status" class="status-banner"></div>
 
-      <div class="workspace-grid">
-        <div id="live-compare" class="compare-grid cols-3">
-          <div class="card-section" style="grid-column: 1 / -1; text-align:center; color: var(--muted);">
-            Select a cached OpenMantra page (~4s) or upload any manga page above, then click <strong>Run Translation</strong>.
+      <div class="reader-hud" id="live-view-hud" style="display:none;">
+        <div class="hud-group">
+          <div class="seg" id="live-mode-seg">
+            <button data-mode="wipe" class="active">Split Wipe</button>
+            <button data-mode="2">Spread 2-Up</button>
+            <button data-mode="3">3-Up Studio</button>
+          </div>
+          <div class="seg" id="live-lang-seg">
+            <button data-lang="hi" class="active">Hindi</button>
+            <button data-lang="te">Telugu</button>
+          </div>
+        </div>
+        <span class="badge mint" id="live-done-badge">Ready</span>
+      </div>
+
+      <div class="reader-layout" id="live-layout">
+        <div id="live-stage-host">
+          <div class="card-section" style="text-align:center; color:var(--muted); padding:36px;">
+            Pick any cached OpenMantra page (~4s) or drop your own manga page above, then click <strong>Run Live Pipeline</strong>.
           </div>
         </div>
         <aside class="inspector" id="live-inspector"></aside>
       </div>
     </section>
 
-    <!-- TAB 3: BENCHMARKS & ABLATIONS -->
+    <!-- TAB 4: BENCHMARKS -->
     <section id="tab-benchmarks" class="tab-panel">
       <div class="card-section">
-        <h2>Phase 2 &rarr; Phase 3 Iterative Progression (225 Gold Regions)</h2>
+        <h3>Phase 2 &rarr; Phase 3 Iterative Ablations (225 Gold Regions)</h3>
         <table id="tbl-ablations"></table>
       </div>
       <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px;">
         <div class="card-section">
-          <h2>System Comparison (`S1` vs `S2` vs `S3`, Corpus / Macro)</h2>
+          <h3>System Comparison (S1 vs S2 vs S3, Corpus)</h3>
           <table id="tbl-systems"></table>
         </div>
         <div class="card-section">
-          <h2>5-Fold Upstream Stages (OCR &amp; Detection)</h2>
+          <h3>5-Fold Upstream Stages (OCR &amp; Detection)</h3>
           <table id="tbl-upstream"></table>
         </div>
       </div>
@@ -541,242 +916,379 @@
   <script>
     const state = {
       bootstrap: null,
-      showcaseIdx: 0,
-      showcaseSelectedIdx: 0,
-      showcaseInspectLang: "hi",
+      activeTab: "library",
+      readerIdx: 0,
+      readerMode: "wipe",
+      readerLang: "hi",
+      readerRtl: false,
+      readerOverlay: true,
+      readerInspectorOpen: true,
+      readerSelectedIdx: 0,
+      wipePct: 52,
       liveResult: null,
+      liveMode: "wipe",
+      liveViewLang: "hi",
       liveSelectedIdx: 0,
-      liveInspectLang: "hi",
       uploadBase64: null,
       uploadName: "",
     };
 
     const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 
-    // Tab switching
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        $("tab-" + btn.dataset.tab).classList.add("active");
-      });
-    });
-
-    function esc(s) {
-      return String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabName));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tabName}`));
     }
+    document.querySelectorAll(".nav-btn").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+    $("brand-home").addEventListener("click", () => switchTab("library"));
+    $("hero-read-btn").addEventListener("click", () => switchTab("reader"));
+    $("hero-live-btn").addEventListener("click", () => switchTab("live"));
+    $("hero-bench-btn").addEventListener("click", () => switchTab("benchmarks"));
 
-    function renderOverlaySvg(regions, w, h, selectedIdx, onSelect) {
+    function renderOverlaySvg(regions, w, h, selectedIdx) {
       if (!w || !h || !regions || !regions.length) return "";
       const rects = regions.map((r, idx) => {
         const [bx0, by0, bx1, by1] = r.box || [0, 0, 0, 0];
         const [fx0, fy0, fx1, fy1] = r.fit_rect || [0, 0, 0, 0];
         const active = idx === selectedIdx;
-        const fitColor = r.overflow ? "#f87171" : "#34d399";
-        const strokeW = active ? Math.max(3, Math.round(w * 0.005)) : Math.max(1.5, Math.round(w * 0.0025));
-        const fill = active ? "rgba(79, 143, 247, 0.16)" : "rgba(0,0,0,0.01)";
+        const fitColor = r.overflow ? "#ef4444" : "#00dc64";
+        const sw = active ? Math.max(3, Math.round(w * 0.005)) : Math.max(1.5, Math.round(w * 0.0025));
+        const fill = active ? "rgba(229, 9, 20, 0.14)" : "rgba(0,0,0,0.01)";
         return `
           <rect x="${bx0}" y="${by0}" width="${Math.max(1, bx1 - bx0)}" height="${Math.max(1, by1 - by0)}"
-                fill="none" stroke="#4f8ff7" stroke-width="${strokeW * 0.7}" stroke-dasharray="6 4" opacity="${active ? 0.95 : 0.45}" />
+                fill="none" stroke="#3b82f6" stroke-width="${sw * 0.7}" stroke-dasharray="6 4" opacity="${active ? 0.95 : 0.4}" />
           <rect class="hit" data-idx="${idx}" x="${fx0}" y="${fy0}" width="${Math.max(1, fx1 - fx0)}" height="${Math.max(1, fy1 - fy0)}"
-                fill="${fill}" stroke="${fitColor}" stroke-width="${strokeW}" opacity="${active ? 1 : 0.7}" />
+                fill="${fill}" stroke="${fitColor}" stroke-width="${sw}" opacity="${active ? 1 : 0.72}" />
         `;
       }).join("");
       return `<svg class="overlay" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${rects}</svg>`;
     }
 
-    function buildCompareView(containerEl, inspectorEl, item, layoutVal, showOverlay, selectedIdx, inspectLang, onSelectFn) {
-      if (!item) {
-        containerEl.innerHTML = `<div class="card-section">No rendered pages available.</div>`;
-        inspectorEl.innerHTML = "";
-        return;
-      }
-
-      const showHi = (layoutVal === "3" || layoutVal === "2-hi") && item.langs.hi;
-      const showTe = (layoutVal === "3" || layoutVal === "2-te") && item.langs.te;
-      const cols = (showHi && showTe) ? "cols-3" : "cols-2";
-      containerEl.className = `compare-grid ${cols}`;
-
-      let activeLang = item.langs[inspectLang] ? inspectLang : (item.langs.hi ? "hi" : "te");
-      if (layoutVal === "2-hi" && item.langs.hi) activeLang = "hi";
-      if (layoutVal === "2-te" && item.langs.te) activeLang = "te";
-      const activeData = activeLang ? item.langs[activeLang].data : null;
-      const activeRegions = activeData ? activeData.regions : [];
-
-      const cards = [];
-      if (item.original_url) {
-        cards.push(`
-          <div class="page-card">
-            <div class="page-card-head">
-              <span>Original Japanese (${esc(item.page_id)})</span>
-              <span class="pill">${activeRegions.length} regions</span>
-            </div>
-            <div class="page-stage">
-              <img src="${esc(item.original_url)}" alt="Original Japanese" />
-              ${showOverlay ? renderOverlaySvg(activeRegions, item.width, item.height, selectedIdx) : ""}
-            </div>
-          </div>
-        `);
-      }
-
-      for (const [lg, label] of [["hi", "Hindi (Devanagari)"], ["te", "Telugu"]]) {
-        if ((lg === "hi" && !showHi) || (lg === "te" && !showTe)) continue;
-        const entry = item.langs[lg];
-        const regs = entry.data.regions || [];
-        const ovCount = regs.filter((r) => r.overflow).length;
-        const badgeCls = ovCount === 0 ? "good" : "warn";
-        cards.push(`
-          <div class="page-card">
-            <div class="page-card-head">
-              <span>${label} &bull; ${esc(entry.data.system || "S2")}</span>
-              <span class="pill ${badgeCls}">${ovCount} overflows</span>
-            </div>
-            <div class="page-stage" data-lang="${lg}">
-              <img src="${esc(entry.image_url)}" alt="${label}" />
-              ${showOverlay ? renderOverlaySvg(regs, item.width, item.height, selectedIdx) : ""}
-            </div>
-          </div>
-        `);
-      }
-
-      containerEl.innerHTML = cards.join("");
-      containerEl.querySelectorAll("svg.overlay rect.hit").forEach((el) => {
-        el.addEventListener("click", () => {
-          const idx = Number(el.dataset.idx);
-          const stage = el.closest(".page-stage");
-          const lg = stage && stage.dataset.lang ? stage.dataset.lang : activeLang;
-          onSelectFn(idx, lg);
-        });
-      });
-
-      renderInspector(inspectorEl, item, activeLang, selectedIdx, onSelectFn);
-    }
-
     function renderInspector(el, item, activeLang, selectedIdx, onSelectFn) {
-      const hasHi = Boolean(item.langs.hi);
-      const hasTe = Boolean(item.langs.te);
-      const langSwitch = (hasHi && hasTe) ? `
-        <div class="tabs" style="margin-bottom:10px;">
-          <button class="tab-btn ${activeLang === "hi" ? "active" : ""}" data-il="hi">Hindi</button>
-          <button class="tab-btn ${activeLang === "te" ? "active" : ""}" data-il="te">Telugu</button>
-        </div>` : "";
-
       const regs = activeLang && item.langs[activeLang] ? item.langs[activeLang].data.regions || [] : [];
       const reg = regs[selectedIdx];
-
-      let detailHtml = `<div class="inspector-empty">Click any bubble box or row below to inspect OCR, candidates, and font sizing.</div>`;
+      let detail = `<div style="color:var(--muted);font-size:12.5px;padding:14px;border:1px dashed var(--border);border-radius:8px;">Click any bubble box to inspect OCR, candidates, and fit sizing.</div>`;
       if (reg) {
-        const fw = (reg.fit_rect[2] - reg.fit_rect[0]);
-        const fh = (reg.fit_rect[3] - reg.fit_rect[1]);
+        const fw = reg.fit_rect[2] - reg.fit_rect[0];
+        const fh = reg.fit_rect[3] - reg.fit_rect[1];
         const tm = reg.timings_ms || {};
-        const candsHtml = (reg.candidates || []).map((c, ci) => `
+        const cands = (reg.candidates || []).map((c, ci) => `
           <div class="cand-item ${ci === reg.chosen_rank ? "chosen" : ""}">
             <span class="mono" style="color:var(--muted)">#${ci + 1}</span> ${esc(c)}
           </div>
-        `).join("") || `<div class="muted">No candidates</div>`;
-
-        detailHtml = `
+        `).join("") || `<div style="color:var(--muted)">No candidates</div>`;
+        detail = `
           <div class="kv">
-            <div class="k">Region ID</div><div class="v mono">${esc(reg.region_id)}</div>
-            <div class="k">Type / Font</div><div class="v"><span class="pill">${esc(reg.interior_kind)}</span> <span class="pill ${reg.overflow ? "warn" : "good"}">${reg.font_px} px ${reg.overflow ? "(overflow)" : "(fit)"}</span></div>
-            <div class="k">Fit Rect</div><div class="v mono">${fw} &times; ${fh} px</div>
+            <div class="k">Region</div><div class="v mono">${esc(reg.region_id)}</div>
+            <div class="k">Fit / Font</div><div class="v"><span class="badge">${esc(reg.interior_kind)}</span> <span class="badge ${reg.overflow ? "amber" : "mint"}">${reg.font_px}px ${reg.overflow ? "overflow" : "fit"}</span></div>
+            <div class="k">Box Size</div><div class="v mono">${fw} &times; ${fh} px</div>
             <div class="k">OCR JA</div><div class="v">${esc(reg.text_ja || "(empty)")}</div>
             <div class="k">Selected</div><div class="v"><strong>${esc(reg.text_target || "")}</strong></div>
-            <div class="k">Timings</div><div class="v mono">det ${tm.detect ?? 0}ms &bull; ocr ${tm.ocr ?? 0}ms &bull; tr ${tm.translate ?? 0}ms &bull; ts ${tm.typeset ?? 0}ms</div>
+            <div class="k">Timings</div><div class="v mono">det ${tm.detect ?? 0} &bull; ocr ${tm.ocr ?? 0} &bull; tr ${tm.translate ?? 0} &bull; ts ${tm.typeset ?? 0} ms</div>
           </div>
-          <div style="font-size:12px; color:var(--muted); font-weight:600;">Candidates (rank #${(reg.chosen_rank ?? 0) + 1} chosen)</div>
-          <div class="cand-list">${candsHtml}</div>
+          <div style="font-size:12px;color:var(--muted);font-weight:700;">n-Best Candidates (#${(reg.chosen_rank ?? 0) + 1} chosen)</div>
+          <div class="cand-list">${cands}</div>
         `;
       }
 
-      const listHtml = regs.map((r, idx) => `
+      const list = regs.map((r, idx) => `
         <div class="region-row ${idx === selectedIdx ? "active" : ""}" data-idx="${idx}">
           <span class="mono" style="color:var(--muted);">#${idx + 1}</span>
           <span class="txt">${esc(r.text_target || r.text_ja)}</span>
-          <span class="pill ${r.overflow ? "warn" : "good"}" style="padding:2px 7px;font-size:11px;">${r.font_px}px</span>
+          <span class="badge ${r.overflow ? "amber" : "mint"}" style="padding:2px 6px;font-size:10.5px;">${r.font_px}px</span>
         </div>
       `).join("");
 
       el.innerHTML = `
-        <h3>Bubble Inspector <span class="mono" style="color:var(--muted);">${regs.length} regions</span></h3>
-        ${langSwitch}
-        ${detailHtml}
-        <div style="font-size:12px; color:var(--muted); font-weight:600; margin-top:14px;">All Regions</div>
-        <div class="region-list">${listHtml}</div>
+        <h3>Bubble Inspector <span class="badge">${activeLang.toUpperCase()} &bull; ${regs.length}</span></h3>
+        ${detail}
+        <div style="font-size:12px;color:var(--muted);font-weight:700;margin-top:14px;">Regions</div>
+        <div class="region-list">${list}</div>
       `;
-
-      el.querySelectorAll("[data-il]").forEach((btn) => {
-        btn.addEventListener("click", () => onSelectFn(selectedIdx, btn.dataset.il));
-      });
-      el.querySelectorAll(".region-row").forEach((row) => {
-        row.addEventListener("click", () => onSelectFn(Number(row.dataset.idx), activeLang));
-      });
+      el.querySelectorAll(".region-row").forEach((row) => row.addEventListener("click", () => onSelectFn(Number(row.dataset.idx), activeLang)));
     }
 
-    function refreshShowcase() {
-      const items = state.bootstrap?.showcase || [];
-      const chipsEl = $("showcase-chips");
-      chipsEl.innerHTML = items.map((it, idx) => `
-        <button class="chip ${idx === state.showcaseIdx ? "active" : ""}" data-idx="${idx}">
-          ${esc(it.page_id)} <span style="opacity:0.75;font-size:11px;">(${esc(it.source === "phase4_demo" ? "Phase 4" : "Phase 3")})</span>
-        </button>
-      `).join("");
-      chipsEl.querySelectorAll(".chip").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          state.showcaseIdx = Number(btn.dataset.idx);
-          state.showcaseSelectedIdx = 0;
-          refreshShowcase();
+    function renderStageHost(hostEl, inspectorEl, item, mode, langPref, rtlSpread, showOverlay, selectedIdx, onSelectFn) {
+      if (!item) {
+        hostEl.innerHTML = `<div class="card-section">No page selected.</div>`;
+        inspectorEl.innerHTML = "";
+        return;
+      }
+
+      const targetLang = (langPref === "ja" || !item.langs[langPref]) ? (item.langs.hi ? "hi" : "te") : langPref;
+      const targetEntry = item.langs[targetLang];
+      const regs = targetEntry ? targetEntry.data.regions || [] : [];
+
+      if (mode === "wipe" && item.original_url && targetEntry) {
+        const langLabel = targetLang === "hi" ? "Hindi (S2)" : "Telugu (S2)";
+        hostEl.innerHTML = `
+          <div class="wipe-wrap">
+            <div class="page-card">
+              <div class="page-card-head">
+                <span>Interactive Before / After Split Wipe &mdash; ${esc(item.page_id)}</span>
+                <span class="badge mint">Drag slider &bull; ${regs.filter(r => r.overflow).length} overflows</span>
+              </div>
+              <div class="wipe-stage" id="active-wipe">
+                <img class="base" src="${esc(targetEntry.image_url)}" alt="${langLabel}" />
+                <div class="wipe-top" style="clip-path: inset(0 ${100 - state.wipePct}% 0 0);">
+                  <img src="${esc(item.original_url)}" alt="Original Japanese" />
+                </div>
+                <div class="wipe-divider" style="left:${state.wipePct}%;">
+                  <div class="wipe-knob">&#8596;</div>
+                </div>
+                <span class="wipe-label left">Original JA</span>
+                <span class="wipe-label right">${langLabel}</span>
+                ${showOverlay ? renderOverlaySvg(regs, item.width, item.height, selectedIdx) : ""}
+              </div>
+            </div>
+          </div>
+        `;
+        const stage = $("active-wipe");
+        const topEl = stage.querySelector(".wipe-top");
+        const divEl = stage.querySelector(".wipe-divider");
+        let dragging = false;
+        const setPos = (clientX) => {
+          const rect = stage.getBoundingClientRect();
+          const pct = Math.max(2, Math.min(98, ((clientX - rect.left) / rect.width) * 100));
+          state.wipePct = pct;
+          topEl.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+          divEl.style.left = `${pct}%`;
+        };
+        stage.addEventListener("pointerdown", (e) => {
+          if (e.target.closest("rect.hit")) return;
+          dragging = true;
+          stage.setPointerCapture(e.pointerId);
+          setPos(e.clientX);
+        });
+        stage.addEventListener("pointermove", (e) => { if (dragging) setPos(e.clientX); });
+        stage.addEventListener("pointerup", () => { dragging = false; });
+      } else {
+        const jaCard = item.original_url ? `
+          <div class="page-card">
+            <div class="page-card-head">
+              <span>Original Japanese (${esc(item.page_id)})</span>
+              <span class="badge">${regs.length} bubbles</span>
+            </div>
+            <div class="page-stage">
+              <img src="${esc(item.original_url)}" alt="Original JA" />
+              ${showOverlay ? renderOverlaySvg(regs, item.width, item.height, selectedIdx) : ""}
+            </div>
+          </div>` : "";
+
+        const makeTransCard = (lg, lbl) => {
+          const ent = item.langs[lg];
+          if (!ent) return "";
+          const lregs = ent.data.regions || [];
+          const ov = lregs.filter((r) => r.overflow).length;
+          return `
+            <div class="page-card">
+              <div class="page-card-head">
+                <span>${lbl} &bull; ${esc(ent.data.system || "S2")}</span>
+                <span class="badge ${ov === 0 ? "mint" : "amber"}">${ov} overflows</span>
+              </div>
+              <div class="page-stage" data-lang="${lg}">
+                <img src="${esc(ent.image_url)}" alt="${lbl}" />
+                ${showOverlay ? renderOverlaySvg(lregs, item.width, item.height, selectedIdx) : ""}
+              </div>
+            </div>`;
+        };
+
+        if (mode === "3") {
+          hostEl.innerHTML = `<div class="compare-grid cols-3">${jaCard}${makeTransCard("hi", "Hindi (Devanagari)")}${makeTransCard("te", "Telugu")}</div>`;
+        } else if (mode === "2") {
+          const trCard = makeTransCard(targetLang, targetLang === "hi" ? "Hindi (Devanagari)" : "Telugu");
+          const ordered = rtlSpread ? `${trCard}${jaCard}` : `${jaCard}${trCard}`;
+          hostEl.innerHTML = `<div class="compare-grid cols-2">${ordered}</div>`;
+        } else {
+          const singleCard = langPref === "ja" ? jaCard : makeTransCard(targetLang, targetLang === "hi" ? "Hindi (Devanagari)" : "Telugu");
+          hostEl.innerHTML = `<div class="compare-grid cols-1">${singleCard}</div>`;
+        }
+      }
+
+      hostEl.querySelectorAll("svg.overlay rect.hit").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const idx = Number(el.dataset.idx);
+          const stage = el.closest(".page-stage");
+          const lg = stage && stage.dataset.lang ? stage.dataset.lang : targetLang;
+          onSelectFn(idx, lg);
         });
       });
 
-      const current = items[state.showcaseIdx];
-      buildCompareView(
-        $("showcase-compare"),
-        $("showcase-inspector"),
+      renderInspector(inspectorEl, item, targetLang, selectedIdx, onSelectFn);
+    }
+
+    function renderLibrary() {
+      const bs = state.bootstrap;
+      const cards = bs.book_cards || [];
+      $("book-shelf").innerHTML = cards.map((b) => {
+        const hasDemo = b.demo_pages && b.demo_pages.length > 0;
+        return `
+          <div class="book-card" data-book="${esc(b.book_title)}">
+            <div class="book-cover">
+              <img src="${esc(b.cover_url)}" alt="${esc(b.display_title)}" loading="lazy" />
+              <div class="cover-top-tags">
+                <span class="tag-up">${hasDemo ? "READY" : "CACHED"}</span>
+                <span class="tag-lang">HI &bull; TE</span>
+              </div>
+              <div class="cover-bottom">
+                <div class="cover-title">${esc(b.display_title)}</div>
+                <div class="cover-meta">${b.page_count} pages &bull; ${b.region_count} regions</div>
+              </div>
+            </div>
+            <div class="book-foot">
+              <span>&#9889; ${b.cached_count} detect cached</span>
+              <span style="color:var(--crimson-hi);font-weight:700;">${hasDemo ? "Read &rsaquo;" : "Translate &rsaquo;"}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      $("book-shelf").querySelectorAll(".book-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          const book = card.dataset.book;
+          const idx = (bs.showcase || []).findIndex((x) => x.book_title === book);
+          if (idx >= 0) {
+            state.readerIdx = idx;
+            state.readerSelectedIdx = 0;
+            refreshReader();
+            switchTab("reader");
+          } else {
+            $("live-book").value = book;
+            updatePageDropdown();
+            switchTab("live");
+          }
+        });
+      });
+
+      const items = bs.showcase || [];
+      $("updates-grid").innerHTML = items.map((it, idx) => {
+        const hiRegs = it.langs.hi?.data?.regions || [];
+        const teRegs = it.langs.te?.data?.regions || [];
+        const ovTotal = hiRegs.filter(r => r.overflow).length + teRegs.filter(r => r.overflow).length;
+        return `
+          <div class="update-card" data-idx="${idx}">
+            <img class="update-thumb" src="${esc(it.langs.hi?.image_url || it.original_url)}" alt="${esc(it.page_id)}" loading="lazy" />
+            <div class="update-info">
+              <div class="update-title">${esc(it.page_id)}</div>
+              <div class="update-tags">
+                <span class="badge ${ovTotal === 0 ? "mint" : "amber"}">${ovTotal} overflows</span>
+                <span class="badge">${hiRegs.length} regions</span>
+                <span class="badge blue">${it.source === "phase4_demo" ? "Phase 4" : "Phase 3"}</span>
+              </div>
+            </div>
+            <span style="color:var(--muted);font-weight:700;">&rsaquo;</span>
+          </div>
+        `;
+      }).join("");
+
+      $("updates-grid").querySelectorAll(".update-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          state.readerIdx = Number(card.dataset.idx);
+          state.readerSelectedIdx = 0;
+          refreshReader();
+          switchTab("reader");
+        });
+      });
+    }
+
+    function refreshReader() {
+      const items = state.bootstrap?.showcase || [];
+      const sel = $("reader-page-select");
+      sel.innerHTML = items.map((it, i) => `<option value="${i}" ${i === state.readerIdx ? "selected" : ""}>${esc(it.page_id)}</option>`).join("");
+
+      document.querySelectorAll("#reader-mode-seg button").forEach((b) => b.classList.toggle("active", b.dataset.mode === state.readerMode));
+      document.querySelectorAll("#reader-lang-seg button").forEach((b) => {
+        const isJa = b.dataset.lang === "ja";
+        b.style.display = (isJa && state.readerMode !== "1") ? "none" : "inline-block";
+        b.classList.toggle("active", b.dataset.lang === state.readerLang);
+      });
+      if (state.readerMode !== "1" && state.readerLang === "ja") {
+        state.readerLang = "hi";
+      }
+
+      $("reader-rtl").style.display = state.readerMode === "2" ? "inline-flex" : "none";
+      $("reader-rtl").textContent = `RTL Spread: ${state.readerRtl ? "On" : "Off"}`;
+      $("reader-layout").classList.toggle("no-inspector", !state.readerInspectorOpen);
+      $("reader-inspector").classList.toggle("hidden", !state.readerInspectorOpen);
+      $("reader-toggle-inspector").textContent = `Inspector: ${state.readerInspectorOpen ? "On" : "Off"} (I)`;
+
+      const current = items[state.readerIdx];
+      renderStageHost(
+        $("reader-stage-host"),
+        $("reader-inspector"),
         current,
-        $("showcase-layout").value,
-        $("showcase-overlay").checked,
-        state.showcaseSelectedIdx,
-        state.showcaseInspectLang,
+        state.readerMode,
+        state.readerLang,
+        state.readerRtl,
+        state.readerOverlay,
+        state.readerSelectedIdx,
         (idx, lg) => {
-          state.showcaseSelectedIdx = idx;
-          if (lg) state.showcaseInspectLang = lg;
-          refreshShowcase();
+          state.readerSelectedIdx = idx;
+          if (lg && state.readerMode === "3") state.readerLang = lg;
+          refreshReader();
         }
       );
     }
 
-    $("showcase-layout").addEventListener("change", refreshShowcase);
-    $("showcase-overlay").addEventListener("change", refreshShowcase);
+    $("reader-page-select").addEventListener("change", (e) => {
+      state.readerIdx = Number(e.target.value);
+      state.readerSelectedIdx = 0;
+      refreshReader();
+    });
+    $("reader-prev").addEventListener("click", () => {
+      const len = (state.bootstrap?.showcase || []).length;
+      if (!len) return;
+      state.readerIdx = (state.readerIdx - 1 + len) % len;
+      state.readerSelectedIdx = 0;
+      refreshReader();
+    });
+    $("reader-next").addEventListener("click", () => {
+      const len = (state.bootstrap?.showcase || []).length;
+      if (!len) return;
+      state.readerIdx = (state.readerIdx + 1) % len;
+      state.readerSelectedIdx = 0;
+      refreshReader();
+    });
+    document.querySelectorAll("#reader-mode-seg button").forEach((btn) => {
+      btn.addEventListener("click", () => { state.readerMode = btn.dataset.mode; refreshReader(); });
+    });
+    document.querySelectorAll("#reader-lang-seg button").forEach((btn) => {
+      btn.addEventListener("click", () => { state.readerLang = btn.dataset.lang; refreshReader(); });
+    });
+    $("reader-rtl").addEventListener("click", () => { state.readerRtl = !state.readerRtl; refreshReader(); });
+    $("reader-overlay").addEventListener("change", (e) => { state.readerOverlay = e.target.checked; refreshReader(); });
+    $("reader-toggle-inspector").addEventListener("click", () => { state.readerInspectorOpen = !state.readerInspectorOpen; refreshReader(); });
+
+    document.addEventListener("keydown", (e) => {
+      if (state.activeTab !== "reader" || ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+      if (e.key === "ArrowLeft") $("reader-prev").click();
+      else if (e.key === "ArrowRight") $("reader-next").click();
+      else if (e.key.toLowerCase() === "o") { $("reader-overlay").checked = !$("reader-overlay").checked; state.readerOverlay = $("reader-overlay").checked; refreshReader(); }
+      else if (e.key.toLowerCase() === "i") $("reader-toggle-inspector").click();
+    });
 
     function populateLiveSelectors() {
-      const bs = state.bootstrap;
-      const books = ["ALL", ...(bs.books || [])];
+      const books = ["ALL", ...(state.bootstrap.books || [])];
       $("live-book").innerHTML = books.map((b) => `<option value="${esc(b)}">${esc(b === "ALL" ? "All 5 Books (214 pages)" : b)}</option>`).join("");
       updatePageDropdown();
     }
-
     function updatePageDropdown() {
       const book = $("live-book").value;
       const pages = (state.bootstrap?.pages || []).filter((p) => book === "ALL" || p.book_title === book);
-      $("live-page").innerHTML = pages.map((p) => {
-        const tag = p.detect_cached ? "⚡ cached ~4s" : "CPU ~98s";
-        return `<option value="${esc(p.page_id)}">${esc(p.page_id)} (${p.region_count} reg &bull; ${tag})</option>`;
-      }).join("");
+      $("live-page").innerHTML = pages.map((p) => `<option value="${esc(p.page_id)}">${esc(p.page_id)} (${p.region_count} reg &bull; ${p.detect_cached ? "⚡ cached" : "~98s CPU"})</option>`).join("");
       updateCacheHint();
     }
-
     function updateCacheHint() {
       const pid = $("live-page").value;
       const p = (state.bootstrap?.pages || []).find((x) => x.page_id === pid);
       $("live-cache-hint").textContent = p?.detect_cached ? "⚡ detect cached (~4s)" : "uncached detect (~98s CPU)";
     }
-
     $("live-book").addEventListener("change", updatePageDropdown);
     $("live-page").addEventListener("change", updateCacheHint);
 
-    // Upload handling
     const uploadInput = $("upload-input");
     const uploadZone = $("upload-zone");
     function setUploadFile(file) {
@@ -794,20 +1306,13 @@
       reader.readAsDataURL(file);
     }
     uploadInput.addEventListener("change", (e) => setUploadFile(e.target.files[0]));
-    uploadZone.addEventListener("dragover", (e) => { e.preventDefault(); uploadZone.style.borderColor = "var(--accent)"; });
+    uploadZone.addEventListener("dragover", (e) => { e.preventDefault(); uploadZone.style.borderColor = "var(--crimson)"; });
     uploadZone.addEventListener("dragleave", () => { uploadZone.style.borderColor = ""; });
-    uploadZone.addEventListener("drop", (e) => {
-      e.preventDefault();
-      uploadZone.style.borderColor = "";
-      if (e.dataTransfer.files[0]) setUploadFile(e.dataTransfer.files[0]);
-    });
+    uploadZone.addEventListener("drop", (e) => { e.preventDefault(); uploadZone.style.borderColor = ""; if (e.dataTransfer.files[0]) setUploadFile(e.dataTransfer.files[0]); });
     $("clear-upload").addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      state.uploadBase64 = null;
-      state.uploadName = "";
-      uploadInput.value = "";
-      $("upload-label").textContent = "Choose or drop image...";
+      e.preventDefault(); e.stopPropagation();
+      state.uploadBase64 = null; state.uploadName = ""; uploadInput.value = "";
+      $("upload-label").textContent = "Drop or choose image...";
       uploadZone.classList.remove("has-file");
       $("clear-upload").style.display = "none";
       $("live-oracle-boxes").disabled = false;
@@ -816,23 +1321,30 @@
 
     function refreshLiveOutput() {
       if (!state.liveResult) return;
-      const langVal = $("live-lang").value;
-      const layoutVal = langVal === "both" ? "3" : `2-${langVal}`;
-      buildCompareView(
-        $("live-compare"),
+      $("live-view-hud").style.display = "flex";
+      document.querySelectorAll("#live-mode-seg button").forEach((b) => b.classList.toggle("active", b.dataset.mode === state.liveMode));
+      document.querySelectorAll("#live-lang-seg button").forEach((b) => {
+        b.style.display = state.liveResult.langs[b.dataset.lang] ? "inline-block" : "none";
+        b.classList.toggle("active", b.dataset.lang === state.liveViewLang);
+      });
+      renderStageHost(
+        $("live-stage-host"),
         $("live-inspector"),
         state.liveResult,
-        layoutVal,
+        state.liveMode,
+        state.liveViewLang,
+        false,
         $("live-overlay").checked,
         state.liveSelectedIdx,
-        state.liveInspectLang,
         (idx, lg) => {
           state.liveSelectedIdx = idx;
-          if (lg) state.liveInspectLang = lg;
+          if (lg) state.liveViewLang = lg;
           refreshLiveOutput();
         }
       );
     }
+    document.querySelectorAll("#live-mode-seg button").forEach((b) => b.addEventListener("click", () => { state.liveMode = b.dataset.mode; refreshLiveOutput(); }));
+    document.querySelectorAll("#live-lang-seg button").forEach((b) => b.addEventListener("click", () => { state.liveViewLang = b.dataset.lang; refreshLiveOutput(); }));
     $("live-overlay").addEventListener("change", refreshLiveOutput);
 
     $("run-btn").addEventListener("click", async () => {
@@ -841,11 +1353,9 @@
       btn.disabled = true;
       const t0 = performance.now();
       const timer = setInterval(() => {
-        const sec = ((performance.now() - t0) / 1000).toFixed(1);
         statusEl.className = "status-banner show";
-        statusEl.innerHTML = `<span>Running Detect &rarr; Bubble &rarr; OCR &rarr; Translate &rarr; Typeset...</span><span class="mono">${sec}s</span>`;
+        statusEl.innerHTML = `<span>Running Detect &rarr; Bubble &rarr; OCR &rarr; Translate &rarr; Erase &rarr; HarfBuzz Typeset...</span><span class="mono">${((performance.now() - t0) / 1000).toFixed(1)}s</span>`;
       }, 200);
-
       try {
         const body = {
           page_id: $("live-page").value,
@@ -854,21 +1364,17 @@
           oracle_boxes: $("live-oracle-boxes").checked,
           oracle_ja: $("live-oracle-ja").checked,
         };
-        if (state.uploadBase64) {
-          body.image_base64 = state.uploadBase64;
-        }
-        const resp = await fetch("/api/run", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
+        if (state.uploadBase64) body.image_base64 = state.uploadBase64;
+        const resp = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
         state.liveResult = data;
         state.liveSelectedIdx = 0;
-        state.liveInspectLang = data.langs.hi ? "hi" : "te";
+        state.liveViewLang = data.langs.hi ? "hi" : "te";
+        state.liveMode = (data.langs.hi && data.langs.te) ? "wipe" : "2";
         refreshLiveOutput();
         const sec = ((performance.now() - t0) / 1000).toFixed(2);
+        $("live-done-badge").textContent = `${data.page_id} • ${sec}s`;
         statusEl.className = "status-banner show";
         statusEl.innerHTML = `<span>Completed <strong>${esc(data.page_id)}</strong></span><span class="mono">${sec}s</span>`;
       } catch (err) {
@@ -951,14 +1457,15 @@
     async function init() {
       const resp = await fetch("/api/bootstrap");
       state.bootstrap = await resp.json();
-      $("pill-model").textContent = `${state.bootstrap.llm_model} • ${state.bootstrap.gemini_available ? "API Ready" : "No API Key"}`;
-      refreshShowcase();
+      $("pill-model").textContent = `${state.bootstrap.llm_model} • ${state.bootstrap.gemini_available ? "Ready" : "Offline"}`;
+      renderLibrary();
+      refreshReader();
       populateLiveSelectors();
       renderBenchmarks();
     }
 
     init().catch((err) => {
-      document.body.insertAdjacentHTML("afterbegin", `<div class="status-banner show err">Failed to load bootstrap: ${esc(err.message)}</div>`);
+      document.body.insertAdjacentHTML("afterbegin", `<div class="status-banner show err">Bootstrap error: ${esc(err.message)}</div>`);
     });
   </script>
 </body>
