@@ -1,0 +1,77 @@
+# MantraIndic (`MANTRA-EVAL`)
+
+End-to-end Japanese-to-Indic (**Hindi** & **Telugu**) manga translation, bubble-aware layout fitting, and 5-fold cross-book evaluation pipeline on the OpenMantra dataset.
+
+## Architecture
+
+1. **Text Detection (`src/mantraindic/detect.py`):** `ComicTextDetectorWrapper` (`third_party/comic-text-detector`, `input_size=1024`, `score_threshold=0.3`) with Hungarian IoU & centre-hit evaluation.
+2. **Bubble Interior Estimation (`src/mantraindic/bubble.py`):** Connected-component bubble segmentation, `9x9` morphological text-stroke bridging, distance-transform safety margin capped to box scale (`<= 6.0` px), and centered axis-aligned `fit_rect` expansion (`bubble` vs `free_text`).
+3. **Japanese OCR (`src/mantraindic/ocr.py`):** `MangaOcrWrapper` (`kha-white/manga-ocr-base`) with `4%` box padding and minimum-ink gating (`CER` & normalized exact match).
+4. **Translation & Candidate Selection (`src/mantraindic/translate/`):**
+   - **`S1`:** `JA -> EN` (Gemini LLM) `-> Indic` (`ai4bharat/indictrans2-en-indic-dist-200M`)
+   - **`S2` (Primary):** Direct `JA -> Indic` (Gemini LLM, `gemini-3.5-flash-lite`) with `3` prev / `1` next context lines, per-book character glossaries (`configs/characters.yaml`), script-purity filtering (`is_target_script_pure`), and adaptive length budgets for narrow bubbles
+   - **`S3` (Oracle Diagnostic):** Ground-truth `EN -> IndicTrans2`
+   - Fit-aware `n_best=5` selection (`select_candidate`) picking the first script-pure candidate that fits inside `fit_rect` at `>= 11` px.
+5. **Erasure (`src/mantraindic/erase.py`):** Flat median fill for uniform bubbles (`std < 8.0`) and Telea inpainting for shaded/gradient skies and `free_text`.
+6. **Typesetting (`src/mantraindic/typeset/`):** `PlaywrightBrowserRenderer` (HarfBuzz/Chromium Indic shaping for Devanagari & Telugu using `NotoSansDevanagari-Regular.ttf` / `NotoSansTelugu-Regular.ttf`) with binary-search font sizing (`11`–`40` px, `line_height=1.45`).
+
+---
+
+## Setup
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+pip install -e .
+playwright install chromium
+```
+
+Set `GEMINI_API_KEY` in `.env` (see `.env.example`). Keep `data/raw/open-mantra-dataset` and `third_party/comic-text-detector` local per `.gitignore` (CC BY-NC 4.0 / GPL-3.0).
+
+Verify environment:
+```powershell
+python -m mantraindic.cli doctor
+pytest -q
+```
+
+---
+
+## CLI Usage
+
+Run end-to-end on one page (non-oracle by default):
+```powershell
+python -m mantraindic.cli run --page balloon_dream:002 --lang hi --system S2 --out outputs/demo
+```
+
+Evaluate individual stages across the 5 book-level folds (`data/splits/folds.json`):
+```powershell
+python -m mantraindic.cli eval --stage bubble --fold -1
+python -m mantraindic.cli eval --stage ocr --fold -1
+python -m mantraindic.cli eval --stage detect --fold -1 --limit-pages 5
+python -m mantraindic.cli eval --stage translate --systems S1,S2,S3 --lang te --fold -1
+python -m mantraindic.cli eval --stage translate --systems S2 --lang te --fold -1 --no-oracle-ja
+```
+
+---
+
+## Key Evaluation Results (5-Book Cross-Validation)
+
+### Translation & Typesetting (`S2` Primary System, 225 Gold Regions)
+
+| Variant | Lang | Corpus chrF++ | 5-Book Macro chrF++ | Fit Rate | Median Font |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Phase 2 Baseline (`S2` Oracle JA) | `hi` | 27.810 | 27.559 | 96.00% | 19.0 px |
+| **Phase 3 Final (`S2` Oracle JA)** | `hi` | **28.647** | **28.371** | **100.00%** | **23.0 px** |
+| **Phase 3 Final (`S2` Non-Oracle OCR)** | `hi` | **27.860** | **27.567** | **100.00%** | **24.0 px** |
+| Phase 2 Baseline (`S2` Oracle JA) | `te` | 27.666 | 27.580 | 88.89% | 15.0 px |
+| **Phase 3 Final (`S2` Oracle JA)** | `te` | **29.588** | **29.377** | **100.00%** | **19.0 px** |
+| **Phase 3 Final (`S2` Non-Oracle OCR)** | `te` | **28.379** | **28.065** | **99.56%** | **18.0 px** |
+
+### Upstream Pipeline Stages
+
+- **Detection (`45` pages across 5 books):** `IoU >= 0.1` F1 = **`0.9752`** (`P=0.9765`, `R=0.9740`); `IoU >= 0.3` F1 = `0.8188`; `IoU >= 0.5` F1 = `0.5346`.
+- **Bubble Interior (`1,592` regions across 5 books):** 5-fold `proxy_ok` mean improved from **`63.50%`** → **`90.17%`** (+26.67 pts).
+- **OCR (`1,586` regions across 5 books):** `CER = 0.0285`, normalized exact match = **`86.44%`** (`1,371 / 1,586`).
+
+See [docs/phase4_report.md](docs/phase4_report.md), [docs/experiments.md](docs/experiments.md), and [docs/decisions.md](docs/decisions.md) for full details.

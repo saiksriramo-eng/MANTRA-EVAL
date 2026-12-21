@@ -217,7 +217,7 @@ def evaluate_translation(
                     next_l = [x.text_ja for x in p.regions[idx + 1 : idx + 1 + ctx_next]]
                     if llm.available:
                         cands, _ = llm.translate_ja_to_indic(
-                            rid, p.book_title, ja_texts[rid], lang, prev_l, next_l, n_best=min(3, n_best)
+                            rid, p.book_title, ja_texts[rid], lang, prev_l, next_l, n_best=n_best
                         )
                     else:
                         cands = []

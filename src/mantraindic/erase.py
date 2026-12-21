@@ -32,10 +32,14 @@ def erase_region(
 
     # Build a full-page binary mask of the text to erase within this box
     local_mask = np.zeros((y1 - y0, x1 - x0), dtype=np.uint8)
+    roi_gray = cv2.cvtColor(out[y0:y1, x0:x1], cv2.COLOR_RGB2GRAY)
     if text_mask is not None and text_mask.shape == (y1 - y0, x1 - x0):
         local_mask = (text_mask > 127).astype(np.uint8) * 255
+        if interior.kind != "bubble":
+            local_bg = cv2.medianBlur(roi_gray, 15)
+            stroke_mask = ((local_bg.astype(np.int16) - roi_gray.astype(np.int16)) > 45).astype(np.uint8) * 255
+            local_mask = cv2.bitwise_or(local_mask, stroke_mask)
     else:
-        roi_gray = cv2.cvtColor(out[y0:y1, x0:x1], cv2.COLOR_RGB2GRAY)
         if interior.kind == "bubble":
             local_mask = (roi_gray < bright_threshold).astype(np.uint8) * 255
         else:
@@ -55,7 +59,7 @@ def erase_region(
         bg_pixels = out[y0:y1, x0:x1][(box_poly > 0) & (local_mask == 0)]
         if len(bg_pixels) >= 10:
             std = float(np.std(bg_pixels))
-            if std < 25.0:
+            if std < 8.0:
                 fill_color = np.median(bg_pixels, axis=0).astype(np.uint8)
                 out[y0:y1, x0:x1][local_mask > 0] = fill_color
                 return out

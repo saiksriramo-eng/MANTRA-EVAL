@@ -204,6 +204,9 @@ class MantraPipeline:
                 prev_lines = ocr_texts[max(0, idx - ctx_prev) : idx]
                 next_lines = ocr_texts[idx + 1 : idx + 1 + ctx_next]
                 if self.llm.available:
+                    fw = max(1, interior.fit_rect[2] - interior.fit_rect[0])
+                    fh = max(1, interior.fit_rect[3] - interior.fit_rect[1])
+                    words_hint = 4 if (fw < 75 or fw * fh < 6000) else 12
                     region_candidates[idx], _notes = self.llm.translate_ja_to_indic(
                         reg_id,
                         page.book_title,
@@ -211,7 +214,8 @@ class MantraPipeline:
                         tgt_lang=lang,
                         context_prev=prev_lines,
                         context_next=next_lines,
-                        n_best=min(3, n_best),
+                        n_best=n_best,
+                        max_words_hint=words_hint,
                     )
             else:
                 raise ValueError(f"Unknown translation system: {system}")

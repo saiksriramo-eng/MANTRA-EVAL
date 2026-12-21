@@ -115,11 +115,10 @@ def estimate_bubble_interior(
     # Remove text strokes inside the region box so they do not split the bubble
     if text_mask is not None and text_mask.shape == (y1 - y0, x1 - x0):
         bw[y0:y1, x0:x1] = np.where(text_mask > 127, 1, bw[y0:y1, x0:x1])
-    else:
-        roi = bw[y0:y1, x0:x1]
-        bw[y0:y1, x0:x1] = cv2.morphologyEx(
-            roi, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)
-        )
+    roi = bw[y0:y1, x0:x1]
+    bw[y0:y1, x0:x1] = cv2.morphologyEx(
+        roi, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)
+    )
 
     _num_labels, labels = cv2.connectedComponents(bw)
     cx = (x0 + x1) // 2
@@ -168,10 +167,10 @@ def estimate_bubble_interior(
     eps = 0.01 * cv2.arcLength(main_contour, True)
     approx = cv2.approxPolyDP(main_contour, eps, True).reshape(-1, 2).astype(np.int32)
 
-    # Distance transform and safety margin (cap so leaked/large components don't over-erode)
+    # Distance transform and safety margin (scale to text box & cap so leaked/large components don't over-erode)
     dist = cv2.distanceTransform(filled, cv2.DIST_L2, 5)
     bx, by, bw_px, bh_px = cv2.boundingRect(main_contour)
-    margin_px = min(10.0, max(2.0, safety_margin_ratio * min(bw_px, bh_px)))
+    margin_px = min(6.0, max(2.0, safety_margin_ratio * min(bw_px, bh_px, x1 - x0, y1 - y0)))
     valid_mask = (dist >= margin_px).astype(np.uint8)
 
     seed_x, seed_y = cx, cy
