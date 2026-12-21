@@ -228,4 +228,21 @@ class LlmTranslator:
             text_ja=text_ja,
             context_next="\n".join(context_next) or "(none)",
         )
-        return self._call_json(prompt, region_id)
+        cands, notes = self._call_json(prompt, region_id)
+        if cands:
+            from mantraindic.translate.select import is_target_script_pure
+
+            pure = [c for c in cands if is_target_script_pure(c, tgt_lang)]
+            if not pure:
+                retry_prompt = (
+                    prompt
+                    + f"\n\nCRITICAL: Your previous candidates contained non-{lang_name} characters. "
+                    + f"Rewrite strictly in {lang_name} ({lang_code}) script only."
+                )
+                retry_cands, retry_notes = self._call_json(retry_prompt, region_id)
+                retry_pure = [c for c in retry_cands if is_target_script_pure(c, tgt_lang)]
+                if retry_pure:
+                    return retry_pure, retry_notes
+                if retry_cands:
+                    return retry_cands, retry_notes
+        return cands, notes

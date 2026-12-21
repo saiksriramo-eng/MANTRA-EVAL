@@ -33,4 +33,16 @@ Every verified fact, version pin, dataset observation, and design choice is logg
   - `wandb` and `torchsummary` installed for `comic-text-detector`.
   - `Pillow` (`13.0.0`) on Windows lacks `libraqm` (`PIL.features.check("raqm") == False`), so `typeset.backend: auto` selects `PlaywrightBrowserRenderer` (`channel="chromium"`, Chromium `160.0.8195.19`).
   - `IndicTransToolkit` (`1.1.1`) uses a Cython extension (`processor.pyx`) that requires MSVC Build Tools on Windows; extracted pure-Python `IndicProcessor` from `IndicTransToolkit` commit `399b3fe~1` into `src/mantraindic/translate/_indic_processor.py` with `sacremoses` and `indic-nlp-library-itt` installed.
+  - **IndicTrans2 & Windows:**
   - `ai4bharat/indictrans2-en-indic-dist-200M` on Hugging Face is gated (HTTP 401 without `HF_TOKEN` and accepted model license).
+
+---
+
+## 2026-12-21 — Phase 3 System Selection & Pipeline Improvements
+
+- **Primary Translation System (`S2`):** Selected `S2` (Direct `JA -> Indic` via `gemini-3.5-flash-lite` with `3` prev / `1` next context + `configs/characters.yaml` glossary + fit-aware selection) over `S1` (`JA -> EN -> IndicTrans2`) and `S3` (oracle `EN -> IndicTrans2`, upper-bound diagnostic only). `S2` led on Phase 2 blind human ratings (HI: fluency `4.13`, register `100%`, natural `92.1%`; TE: fluency `4.00`, register `94.7%`, natural `86.8%`) and beat `S1` on fit rate and chrF++.
+- **Bubble Interior Estimation (`src/mantraindic/bubble.py`):** Capped `margin_px` at `10.0` px (previously `0.06 * min(bw_px, bh_px)` over-eroded up to `50` px when bubbles leaked into large bright regions), added max-distance-transform peak seeding inside `box_xyxy`, increased `MORPH_CLOSE` kernel from `5x5` to `9x9`, and relaxed `_grow_fit_rect` asymmetry limit from `1.35x` to `3.0x`. Raised 5-fold `bubble` `proxy_ok` mean from `63.50%` to `80.06%`.
+- **Script-Purity Guard (`src/mantraindic/translate/select.py`, `llm.py`, `configs/prompts/ja_to_indic.txt`):** Added `is_target_script_pure` filtering and single-retry enforcement to reject mixed-script LLM hallucinations (e.g., Hangul/Hebrew/CJK/Latin/Sinhala tokens inside HI/TE candidates).
+- **Non-Oracle CPU Baselines:**
+  - `ComicTextDetector` on Fold 0 (`balloon_dream`, 25 pages): `mean_centre_hit_recall = 0.9767`, `IoU>=0.5 F1 = 0.5911`, `IoU>=0.3 F1 = 0.849`, `IoU>=0.1 F1 = 0.973` (~98s/page on CPU).
+  - `MangaOcr` on 225 gold regions: `CER = 0.0302`, `195/225` (`86.7%`) normalized exact match. Non-oracle `S2` (`--no-oracle-ja`) preserves `99.11%` HI fit (`28.074` corpus chrF++) and `94.22%` TE fit (`28.492` corpus chrF++).

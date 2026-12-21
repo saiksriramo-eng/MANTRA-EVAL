@@ -9,7 +9,7 @@ from fontTools.ttLib import TTFont
 
 from mantraindic.ocr import compute_cer, compute_ink_ratio, normalize_ja
 from mantraindic.translate.llm import _extract_json_object, check_glossary_compliance
-from mantraindic.translate.select import select_candidate
+from mantraindic.translate.select import is_target_script_pure, select_candidate
 from mantraindic.typeset.browser_backend import PlaywrightBrowserRenderer
 
 
@@ -84,6 +84,21 @@ def test_browser_renderer_golden_and_select():
         )
         assert sel.text == "चलो!"
         assert not sel.fit.overflow
+
+        # Script purity: reject mixed-script hallucinations when clean candidate exists
+        assert not is_target_script_pure("חלומות 的 రెక్కలు...", "te")
+        assert not is_target_script_pure("सapनों के पंख...", "hi")
+        assert is_target_script_pure("కలల రెక్కలు!", "te")
+        sel_te = select_candidate(
+            ["חלומות 的 రెక్కలు...", "కలల రెక్కలు"],
+            lang="te",
+            fit_rect=(0, 0, 200, 80),
+            renderer=renderer,
+            min_font_px=11,
+            max_font_px=30,
+        )
+        assert sel_te.text == "కలల రెక్కలు"
+        assert sel_te.chosen_rank == 1
 
         # Render Telugu golden string and verify non-empty RGBA output
         layout = renderer.measure("క్ష స్త్రీ కృష్ణ తెలుగు", lang="te", font_px=20, max_width=250)

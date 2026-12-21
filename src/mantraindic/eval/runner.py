@@ -88,10 +88,21 @@ def evaluate_translation(
         backend=ts_cfg.get("backend", "auto"),
     )
 
+    outputs_dir = Path(cfg["paths"]["outputs"]) / "metrics"
+    outputs_dir.mkdir(parents=True, exist_ok=True)
+    cache_dir = Path(cfg["paths"]["work"]) / "translate_eval"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+
+    ocr_cache_file = cache_dir / "ocr_ja.json"
+    ocr_cached: dict[str, str] = {}
+    if not oracle_ja and ocr_cache_file.exists():
+        ocr_cached = json.loads(ocr_cache_file.read_text(encoding="utf-8"))
+
     # Cache fit_rect and OCR text per gold region
     fit_rects: dict[str, tuple[int, int, int, int]] = {}
     ja_texts: dict[str, str] = {}
     img_cache: dict[str, np.ndarray] = {}
+    ocr_dirty = False
 
     for rid in target_ids:
         p, _idx, r = region_by_id[rid]
@@ -109,12 +120,15 @@ def evaluate_translation(
         if oracle_ja:
             ja_texts[rid] = r.text_ja
         else:
-            ja_texts[rid] = ocr.read_region(img_rgb, r.box_xyxy).text_ja
+            if rid not in ocr_cached:
+                ocr_cached[rid] = ocr.read_region(img_rgb, r.box_xyxy).text_ja
+                ocr_dirty = True
+            ja_texts[rid] = ocr_cached[rid]
 
-    outputs_dir = Path(cfg["paths"]["outputs"]) / "metrics"
-    outputs_dir.mkdir(parents=True, exist_ok=True)
-    cache_dir = Path(cfg["paths"]["work"]) / "translate_eval"
-    cache_dir.mkdir(parents=True, exist_ok=True)
+    if ocr_dirty:
+        ocr_cache_file.write_text(
+            json.dumps(ocr_cached, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
 
     sys_hyps: dict[str, dict[str, str]] = {}
     sys_fonts: dict[str, list[int]] = {}
@@ -185,8 +199,20 @@ def evaluate_translation(
         elif sys_name == "S2":
             missing_ids = [rid for rid in target_ids if rid not in cached]
             if missing_ids:
+                o_ja_cached: dict[str, list[str]] = {}
+                if not oracle_ja:
+                    o_ja_file = cache_dir / f"S2_{lang}_o_ja.json"
+                    if o_ja_file.exists():
+                        o_ja_cached = {
+                            k: v
+                            for k, v in json.loads(o_ja_file.read_text(encoding="utf-8")).items()
+                            if v
+                        }
                 for i_m, rid in enumerate(missing_ids):
-                    p, idx, _r = region_by_id[rid]
+                    p, idx, r = region_by_id[rid]
+                    if not oracle_ja and ja_texts[rid] == r.text_ja and rid in o_ja_cached:
+                        cached[rid] = o_ja_cached[rid]
+                        continue
                     prev_l = [x.text_ja for x in p.regions[max(0, idx - ctx_prev) : idx]]
                     next_l = [x.text_ja for x in p.regions[idx + 1 : idx + 1 + ctx_next]]
                     if llm.available:
@@ -280,7 +306,10 @@ def evaluate_translation(
                 }
             )
 
-    out_csv = outputs_dir / f"translate_summary_{lang}.csv"
+    suffix = "" if oracle_ja else "_ocr"
+    if fold_idx >= 0:
+        suffix += f"_fold{fold_idx}"
+    out_csv = outputs_dir / f"translate_summary_{lang}{suffix}.csv"
     with out_csv.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(
             f,
@@ -300,28 +329,29 @@ def evaluate_translation(
                 hb = [sys_hyps[sb][rid] for rid in target_ids]
                 bootstrap[f"{sa}_vs_{sb}"] = paired_bootstrap_chrf(ha, hb, refs)
 
-    # Blind rating sheet (60 regions sampled)
-    blind_items: list[dict[str, Any]] = []
-    sample_ids = target_ids[:60]
-    for rid in sample_ids:
-        src = region_by_id[rid][2].text_en
-        for sys_name in systems:
-            blind_items.append(
-                {
-                    "region_id": rid,
-                    "lang": lang,
-                    "source": src,
-                    "output": sys_hyps[sys_name][rid],
-                    "system": sys_name,
-                }
-            )
-    eval_dir = Path(cfg["paths"]["outputs"]) / "eval"
-    generate_blind_rating_sheet(
-        blind_items,
-        eval_dir / f"blind_rating_{lang}.csv",
-        eval_dir / f"blind_rating_key_{lang}.csv",
-        seed=int(cfg.get("seed", 42)),
-    )
+    if oracle_ja and fold_idx < 0:
+        # Blind rating sheet (60 regions sampled)
+        blind_items: list[dict[str, Any]] = []
+        sample_ids = target_ids[:60]
+        for rid in sample_ids:
+            src = region_by_id[rid][2].text_en
+            for sys_name in systems:
+                blind_items.append(
+                    {
+                        "region_id": rid,
+                        "lang": lang,
+                        "source": src,
+                        "output": sys_hyps[sys_name][rid],
+                        "system": sys_name,
+                    }
+                )
+        eval_dir = Path(cfg["paths"]["outputs"]) / "eval"
+        generate_blind_rating_sheet(
+            blind_items,
+            eval_dir / f"blind_rating_{lang}.csv",
+            eval_dir / f"blind_rating_key_{lang}.csv",
+            seed=int(cfg.get("seed", 42)),
+        )
 
     if hasattr(renderer, "close"):
         renderer.close()

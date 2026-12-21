@@ -7,6 +7,7 @@ Rules:
 - Match the speaker register ({register}).
 - Length budget: keep each candidate concise, ideally within {max_words_hint} words so it fits in a manga bubble.
 - Use natural spoken {target_lang_name} manga dialogue, not stiff literal translation.
+- Script purity: write ONLY in {target_lang_name} ({target_lang_code}) script plus standard punctuation/digits; NEVER include English/Latin letters, Japanese/CJK, Korean, Arabic, Hebrew, or other scripts.
 - Punctuation policy: {punctuation_policy}.
 - Context lines are for reference only; translate ONLY the target line.
 - Provide {n_best} distinct variants ordered from best to shortest.
