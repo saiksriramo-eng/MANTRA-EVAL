@@ -61,3 +61,18 @@ def test_erase_region_preserves_outside_and_clears_text():
     assert np.min(erased[135:170, 135:165]) > 200
     # Outside the box, artwork pixels must be unchanged
     assert np.array_equal(erased[:50, :50], img[:50, :50])
+
+
+def test_erase_region_clipped_vertical_dash():
+    img = np.full((200, 140, 3), 230, dtype=np.uint8)
+    # Vertical dash extending from y=30 (above box y0=45) into box y=45..80
+    cv2.line(img, (70, 30), (70, 80), (15, 15, 15), 3)
+    # Panel border far above at y=5 should remain untouched
+    cv2.line(img, (0, 5), (139, 5), (0, 0, 0), 3)
+
+    box = (55, 45, 85, 150)
+    interior = estimate_bubble_interior(img, box)
+    erased = erase_region(img, box, interior)
+
+    assert np.min(erased[30:80, 68:73]) > 180
+    assert np.min(erased[4:7, 10:130]) < 30

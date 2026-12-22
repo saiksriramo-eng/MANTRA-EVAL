@@ -15,6 +15,7 @@ detect:
   weights_path: third_party/comic-text-detector/data/comictextdetector.pt
   score_threshold: 0.3
   input_size: 1024
+  live_cpu_input_size: 640
 
 ocr:
   pad_ratio: 0.04

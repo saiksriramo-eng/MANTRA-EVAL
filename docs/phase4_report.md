@@ -86,22 +86,38 @@ We built and evaluated an end-to-end Japanese-to-Indic manga translation and typ
 
 ---
 
-## 6. Cross-Book End-to-End Demo Verification (`outputs/phase4_demo/`)
+## 6. Cross-Book End-to-End Verification (`outputs/e2e_non_oracle/` & `outputs/presentation/`)
 
-Full non-oracle `S2` runs (`oracle_boxes=False`, `oracle_ja=False`) across one multi-bubble page per book (`hi` + `te`, `80` regions total):
+### Balanced 25-Page Non-Oracle Benchmark (`5` Pages × `5` Books, `196` Detected Regions)
 
-| Page | Book | Regions / Lang | HI Overflows (Fonts px) | TE Overflows (Fonts px) | Script Leaks |
-| --- | --- | ---: | --- | --- | ---: |
-| `balloon_dream:002` | `balloon_dream` | 5 | `0` (`40,40,30,18,17`) | `0` (`27,37,25,14,12`) | `0` |
-| `boureisougi:002` | `boureisougi` | 8 | `0` (`29,23,18,22,15,25,15,16`) | `0` (`20,16,14,19,14,14,13,13`) | `0` |
-| `rasetugari:002` | `rasetugari` | 7 | `0` (`34,18,30,25,22,15,21`) | `0` (`26,18,14,16,18,14,20`) | `0` |
-| `tencho_isoro:002` | `tencho_isoro` | 8 | `0` (`25,36,14,25,21,15,22,40`) | `0` (`24,25,14,19,17,12,19,26`) | `0` |
-| `tojime_no_siora:003` | `tojime_no_siora` | 12 | `0` (`22..40`) | `0` (`14..40`) | `0` |
+Full end-to-end `S2` evaluation (`oracle_boxes=False`, `oracle_ja=False`) after Task 1 erasure & pinch fixes:
+
+| Language | Pages | Detected Regions | Fit Rate | Script-Pure Rate | Median Font | Mean OCR / Translate / Typeset |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **Hindi (`hi`)** | 25 | 196 | **99.49%** (`195/196`) | **99.49%** (`195/196`) | **21.0 px** | `1.13 s` / `6.68 s` / `0.44 s` |
+| **Telugu (`te`)** | 25 | 196 | **98.47%** (`193/196`) | **99.49%** (`195/196`) | **17.0 px** | `1.18 s` / `4.99 s` / `0.37 s` |
+
+*(Sole non-fit / non-pure item in Hindi was untranslated punctuation `．．．．．．` on `tojime_no_siora:005:det_007` — `195/195` (`100%`) of translated Hindi dialogue fit cleanly.)*
+
+### Detector CPU Latency Benchmark (`input_size=640` vs `1024`, 5 Books)
+
+| `input_size` | Warm CPU Time / Page | `centre_hit` | `F1 @ 0.5` | `F1 @ 0.3` | `F1 @ 0.1` |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| `1024` (cached/warm) | `349.68 s` (`242.09 s` cold call) | 0.9750 | 0.5550 | 0.7667 | **0.9867** |
+| **`640` (live CPU)** | **`78.99 s`** (**`4.43×` speedup**) | **0.9750** | **0.5554** | **0.8079** | 0.9749 |
+
+Set `detect.live_cpu_input_size: 640` in `configs/default.yaml` for live CPU uploads in `mantraindic demo`, and added `scripts/run_full_detect_gpu.py` for full 214-page GPU detection.
+
+### Post-Fix Spot-Check & Presentation Strips (`outputs/eval/post_fix_spotcheck_*.csv`, `outputs/presentation/`)
+
+Matched Phase 2 blind-rated `S2` rows against final Phase 3/4 outputs (`61` HI / `62` TE matched):
+- **Hindi:** `6/61` outputs changed (wider bubble fits restored full translations on low-adequacy items like `balloon_dream:004:006`, `balloon_dream:036:008`, and `balloon_dream:001:005`).
+- **Telugu:** `8/62` outputs changed (eliminated the broken Sinhala script leak on `balloon_dream:009:007` and restored full phrasing on `balloon_dream:004:006` and `boureisougi:024:000`).
+- Saved 6 three-panel comparison strips (`Original JA | Hindi S2 | Telugu S2`) in `outputs/presentation/`.
 
 ---
 
 ## 7. Remaining Limitations & Recommendations
 
-- **CPU Throughput:** `ComicTextDetector` (`input_size=1024`) takes ~98 s/page on CPU without an NVIDIA GPU; batch full-corpus detection should run on Colab/Kaggle GPU (`device="cuda"`).
-- **Tight Vertical Clipping:** When `ComicTextDetector` clips a leading punctuation/prolonged dash (e.g., `ー` above a vertical strip), the unboxed pixel remains outside `box_xyxy`. Dilating detected `free_text` boxes vertically by a few pixels before erasing would catch detached vertical dashes.
+- **CPU Throughput:** Even at `input_size=640`, CPU detection takes ~79 s/page; batch full-corpus 214-page detection should run on Colab/Kaggle GPU via `scripts/run_full_detect_gpu.py`.
 - **IndicTrans2 Access:** `ai4bharat/indictrans2-en-indic-dist-200M` requires an accepted Hugging Face model license + `HF_TOKEN` for local inference.

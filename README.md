@@ -73,10 +73,13 @@ python -m mantraindic.cli eval --stage translate --systems S2 --lang te --fold -
 | **Phase 3 Final (`S2` Oracle JA)** | `te` | **29.588** | **29.377** | **100.00%** | **19.0 px** |
 | **Phase 3 Final (`S2` Non-Oracle OCR)** | `te` | **28.379** | **28.065** | **99.56%** | **18.0 px** |
 
-### Upstream Pipeline Stages
+### Upstream & End-to-End Non-Oracle Results
 
-- **Detection (`45` pages across 5 books):** `IoU >= 0.1` F1 = **`0.9752`** (`P=0.9765`, `R=0.9740`); `IoU >= 0.3` F1 = `0.8188`; `IoU >= 0.5` F1 = `0.5346`.
-- **Bubble Interior (`1,592` regions across 5 books):** 5-fold `proxy_ok` mean improved from **`63.50%`** → **`90.17%`** (+26.67 pts).
+- **25-Page Balanced Non-Oracle E2E (`oracle_boxes=False`, `oracle_ja=False`, `196` regions across `5` books):**
+  - **Hindi (`hi`):** **`99.49%`** fit (`195/196`, `100%` of translated dialogue), `99.49%` script-pure, `21.0 px` median font.
+  - **Telugu (`te`):** **`98.47%`** fit (`193/196`), `99.49%` script-pure, `17.0 px` median font.
+- **Detection (`45` pages across 5 books, `input_size=1024`):** `IoU >= 0.1` F1 = **`0.9752`**, `IoU >= 0.3` F1 = `0.8188`, `IoU >= 0.5` F1 = `0.5346`. Live CPU mode (`live_cpu_input_size: 640`) achieves **`4.43×` speedup** (`78.99 s` vs `349.68 s` warm) with identical `0.9750` centre-hit recall. For full 214-page GPU detection, see `scripts/run_full_detect_gpu.py`.
+- **Bubble Interior (`1,592` regions across 5 books):** 5-fold `proxy_ok` mean improved from **`63.50%`** → **`90.11%`**.
 - **OCR (`1,586` regions across 5 books):** `CER = 0.0285`, normalized exact match = **`86.44%`** (`1,371 / 1,586`).
 
 See [docs/phase4_report.md](docs/phase4_report.md), [docs/experiments.md](docs/experiments.md), and [docs/decisions.md](docs/decisions.md) for full details.

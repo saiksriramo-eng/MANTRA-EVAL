@@ -69,6 +69,47 @@ def _grow_fit_rect(
     return (x0, y0, x1 + 1, y1 + 1)
 
 
+def _grow_width_first(
+    valid_mask: np.ndarray,
+    cx: int,
+    cy: int,
+    target_w: int,
+    fallback_box: tuple[int, int, int, int],
+) -> tuple[int, int, int, int]:
+    """Expand horizontally first around (cx, cy) up to target_w before growing vertically."""
+    h, w = valid_mask.shape
+    cx = max(0, min(cx, w - 1))
+    cy = max(0, min(cy, h - 1))
+    if valid_mask[cy, cx] == 0:
+        return fallback_box
+
+    x0 = x1 = cx
+    y0 = y1 = cy
+    # Grow a small vertical core first (at least 18px) or expand horizontally first on row cy
+    while (x1 - x0 + 1) < target_w:
+        grew = False
+        if x0 > 0 and valid_mask[cy, x0 - 1]:
+            x0 -= 1
+            grew = True
+        if x1 < w - 1 and valid_mask[cy, x1 + 1]:
+            x1 += 1
+            grew = True
+        if not grew:
+            break
+
+    # Now expand vertically while preserving width (retreat width only if <= 8px tall)
+    changed = True
+    while changed:
+        changed = False
+        if y0 > 0 and np.all(valid_mask[y0 - 1, x0 : x1 + 1]):
+            y0 -= 1
+            changed = True
+        if y1 < h - 1 and np.all(valid_mask[y1 + 1, x0 : x1 + 1]):
+            y1 += 1
+            changed = True
+    return (x0, y0, x1 + 1, y1 + 1)
+
+
 def _expand_box(
     box: tuple[int, int, int, int],
     img_w: int,
@@ -183,6 +224,19 @@ def estimate_bubble_interior(
     fit_rect = _grow_fit_rect(valid_mask, seed_x, seed_y, (x0, y0, x1, y1))
     fit_w = fit_rect[2] - fit_rect[0]
     fit_h = fit_rect[3] - fit_rect[1]
+    if fit_w < 60 and fit_h > 2 * fit_w:
+        # Try shifting seed slightly up/down inside box_xyxy to avoid a single narrow pinch row
+        best_alt = fit_rect
+        for frac in (0.3, 0.4, 0.6, 0.7):
+            ay = y0 + int(frac * (y1 - y0))
+            if valid_mask[ay, seed_x]:
+                alt = _grow_width_first(valid_mask, seed_x, ay, min(90, max(64, (x1 - x0) + 12)), fit_rect)
+                aw, ah = alt[2] - alt[0], alt[3] - alt[1]
+                if aw > (best_alt[2] - best_alt[0]) and aw * ah >= 0.5 * box_area and ah >= 36:
+                    best_alt = alt
+        fit_rect = best_alt
+        fit_w = fit_rect[2] - fit_rect[0]
+        fit_h = fit_rect[3] - fit_rect[1]
     if fit_w < 12 or fit_h < 12:
         return _free_text_fallback()
 

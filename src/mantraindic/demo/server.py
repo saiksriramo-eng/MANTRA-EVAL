@@ -83,9 +83,16 @@ class DemoService:
             if self._pipeline_factory is not None:
                 self._pipeline = self._pipeline_factory(self.cfg)
             else:
+                import copy
+                import torch
                 from mantraindic.pipeline import MantraPipeline
 
-                self._pipeline = MantraPipeline(self.cfg)
+                live_cfg = copy.deepcopy(self.cfg)
+                if not torch.cuda.is_available():
+                    cpu_sz = live_cfg.get("detect", {}).get("live_cpu_input_size")
+                    if cpu_sz:
+                        live_cfg["detect"]["input_size"] = int(cpu_sz)
+                self._pipeline = MantraPipeline(live_cfg)
         return self._pipeline
 
     def _is_detect_cached(self, page_id: str) -> bool:

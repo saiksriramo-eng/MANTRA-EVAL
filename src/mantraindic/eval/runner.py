@@ -363,3 +363,109 @@ def evaluate_translation(
         "bootstrap": bootstrap,
         "corpus": [r for r in summary_rows if r["scope"] in {"ALL_CORPUS", "MACRO_5BOOK_MEAN"}],
     }
+
+
+def evaluate_end_to_end(
+    cfg: dict[str, Any],
+    pages: list[PageRecord],
+    page_ids: list[str],
+    langs: list[str] | None = None,
+    system: str = "S2",
+    out_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Run full non-oracle pipeline (oracle_boxes=False, oracle_ja=False) across page_ids.
+
+    Caches per-page JSON/PNG outputs incrementally under out_dir and aggregates
+    fit rate, median font size, script purity, SFX skips, and stage timings.
+    """
+    from mantraindic.pipeline import MantraPipeline, _is_punctuation_or_empty
+    from mantraindic.translate.select import is_target_script_pure
+
+    langs = langs or ["hi", "te"]
+    e2e_dir = Path(out_dir or (Path(cfg["paths"]["outputs"]) / "e2e_non_oracle"))
+    e2e_dir.mkdir(parents=True, exist_ok=True)
+    page_by_id = {p.page_id: p for p in pages}
+    target_pages = [page_by_id[pid] for pid in page_ids if pid in page_by_id]
+
+    pipe = MantraPipeline(cfg)
+    per_page_results: dict[str, list[dict[str, Any]]] = {lg: [] for lg in langs}
+    try:
+        for lg in langs:
+            for p in target_pages:
+                safe = p.page_id.replace(":", "_")
+                json_file = e2e_dir / f"{safe}_{lg}.json"
+                if json_file.exists():
+                    cached_res = json.loads(json_file.read_text(encoding="utf-8"))
+                    regs = cached_res.get("regions", [])
+                    all_ok = all(
+                        bool(r.get("text_target"))
+                        or ("sfx_suspected" in r.get("failure_codes", []))
+                        or _is_punctuation_or_empty(r.get("text_ja", ""))
+                        for r in regs
+                    )
+                    if all_ok:
+                        per_page_results[lg].append(cached_res)
+                        continue
+                res = pipe.run_page(
+                    p,
+                    lang=lg,
+                    system=system,
+                    out_dir=e2e_dir,
+                    oracle_boxes=False,
+                    oracle_ja=False,
+                )
+                per_page_results[lg].append(res)
+    finally:
+        if hasattr(pipe.renderer, "close"):
+            pipe.renderer.close()
+
+    summary_by_lang: dict[str, Any] = {}
+    for lg in langs:
+        all_regs = [r for res in per_page_results[lg] for r in res.get("regions", [])]
+        sfx_count = sum(1 for r in all_regs if "sfx_suspected" in r.get("failure_codes", []))
+        trans_regs = [r for r in all_regs if r.get("text_target")]
+        fit_ok = sum(1 for r in trans_regs if not r.get("overflow", False))
+        pure_ok = sum(
+            1 for r in trans_regs if is_target_script_pure(r.get("text_target", ""), lg)
+        )
+        fonts = [int(r["font_px"]) for r in trans_regs if r.get("font_px", 0) > 0]
+        timings = {
+            k: round(
+                float(np.mean([r["timings_ms"][k] for r in all_regs if k in r.get("timings_ms", {})])),
+                2,
+            )
+            if all_regs
+            else 0.0
+            for k in ("detect", "ocr", "translate", "typeset")
+        }
+
+        by_book: dict[str, Any] = {}
+        for res in per_page_results[lg]:
+            bk = res["page"].split(":")[0]
+            b_entry = by_book.setdefault(bk, {"pages": 0, "regions": 0, "translated": 0, "fit_ok": 0, "pure_ok": 0})
+            b_entry["pages"] += 1
+            for r in res.get("regions", []):
+                b_entry["regions"] += 1
+                if r.get("text_target"):
+                    b_entry["translated"] += 1
+                    if not r.get("overflow", False):
+                        b_entry["fit_ok"] += 1
+                    if is_target_script_pure(r.get("text_target", ""), lg):
+                        b_entry["pure_ok"] += 1
+
+        summary_by_lang[lg] = {
+            "pages": len(per_page_results[lg]),
+            "detected_regions": len(all_regs),
+            "sfx_skipped": sfx_count,
+            "translated": len(trans_regs),
+            "fit_rate": round(fit_ok / len(trans_regs), 4) if trans_regs else 0.0,
+            "script_pure_rate": round(pure_ok / len(trans_regs), 4) if trans_regs else 0.0,
+            "median_font_px": float(np.median(fonts)) if fonts else 0.0,
+            "mean_region_timings_ms": timings,
+            "by_book": by_book,
+        }
+
+    out_summary = Path(cfg["paths"]["outputs"]) / "metrics" / "e2e_non_oracle_summary.json"
+    out_summary.parent.mkdir(parents=True, exist_ok=True)
+    out_summary.write_text(json.dumps(summary_by_lang, indent=2, ensure_ascii=False), encoding="utf-8")
+    return summary_by_lang
