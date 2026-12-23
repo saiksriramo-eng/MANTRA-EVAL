@@ -78,7 +78,7 @@ python -m mantraindic.cli eval --stage translate --systems S2 --lang te --fold -
 - **25-Page Balanced Non-Oracle E2E (`oracle_boxes=False`, `oracle_ja=False`, `196` regions across `5` books):**
   - **Hindi (`hi`):** **`99.49%`** fit (`195/196`, `100%` of translated dialogue), `99.49%` script-pure, `21.0 px` median font.
   - **Telugu (`te`):** **`98.47%`** fit (`193/196`), `99.49%` script-pure, `17.0 px` median font.
-- **Detection (`45` pages across 5 books, `input_size=1024`):** `IoU >= 0.1` F1 = **`0.9752`**, `IoU >= 0.3` F1 = `0.8188`, `IoU >= 0.5` F1 = `0.5346`. Live CPU mode (`live_cpu_input_size: 640`) achieves **`4.43×` speedup** (`78.99 s` vs `349.68 s` warm) with identical `0.9750` centre-hit recall. For full 214-page GPU detection, see `scripts/run_full_detect_gpu.py`.
+- **Detection (Full `214`-page corpus across 5 books, Colab T4 GPU, `input_size=1024`):** `IoU >= 0.1` F1 = **`0.9778`** (`TP=1563, FP=42, FN=29`), `IoU >= 0.3` F1 = `0.7776`, `IoU >= 0.5` F1 = `0.4504`, 5-fold macro `centre_hit_recall = 0.9859` (all `214` pages cached in `data/work/detect/`). Live CPU mode (`live_cpu_input_size: 640`) for custom uploads achieves **`4.43×` speedup** (`78.99 s` vs `349.68 s` warm).
 - **Bubble Interior (`1,592` regions across 5 books):** 5-fold `proxy_ok` mean improved from **`63.50%`** → **`90.11%`**.
 - **OCR (`1,586` regions across 5 books):** `CER = 0.0285`, normalized exact match = **`86.44%`** (`1,371 / 1,586`).
 

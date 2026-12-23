@@ -56,12 +56,18 @@ We built and evaluated an end-to-end Japanese-to-Indic manga translation and typ
 
 ## 4. Upstream Non-Oracle Stage Evaluations (5 Book-Level Folds)
 
-### Text Detection (`ComicTextDetector`, `45` Cached Pages: `25` Fold 0, `5` Each Folds 1–4)
+### Text Detection (`ComicTextDetector`, Full `214`-Page Corpus on Colab T4 GPU, `input_size=1024`)
 
-- **Strict (`IoU >= 0.5`):** `P = 0.5352`, `R = 0.5339`, `F1 = 0.5346` (`TP=205, FP=178, FN=179`)
-- **Relaxed (`IoU >= 0.3`):** `P = 0.8198`, `R = 0.8177`, `F1 = 0.8188` (`TP=314, FP=69, FN=70`)
-- **Region Localization (`IoU >= 0.1`):** `P = 0.9765`, `R = 0.9740`, `F1 = 0.9752` (`TP=374, FP=9, FN=10`)
-- **Per-Fold `mean_centre_hit_recall`:** `0.9767` (`balloon_dream`), `0.9136` (`boureisougi`), `0.9750` (`rasetugari`), `1.0000` (`tencho_isoro`), `1.0000` (`tojime_no_siora`).
+- **Strict (`IoU >= 0.5`):** `P = 0.4486`, `R = 0.4523`, `F1 = 0.4504` (`TP=720, FP=885, FN=872`)
+- **Relaxed (`IoU >= 0.3`):** `P = 0.7745`, `R = 0.7808`, `F1 = 0.7776` (`TP=1243, FP=362, FN=349`)
+- **Region Localization (`IoU >= 0.1`):** `P = 0.9738`, `R = 0.9818`, `F1 = 0.9778` (`TP=1563, FP=42, FN=29`)
+- **Macro 5-Fold Means:** `centre_hit_recall = 0.9859`, `matched_iou = 0.6302`
+- **Per-Fold `mean_centre_hit_recall` (`IoU >= 0.5 F1`):**
+  - Fold 0 (`balloon_dream`, `38` pages): `0.9814` (`F1=0.5737`, `TP=179, FP=131, FN=135`)
+  - Fold 1 (`boureisougi`, `36` pages): `0.9751` (`F1=0.3066`, `TP=84, FP=190, FN=190`)
+  - Fold 2 (`rasetugari`, `54` pages): `0.9862` (`F1=0.3333`, `TP=121, FP=246, FN=238`)
+  - Fold 3 (`tencho_isoro`, `40` pages): `0.9897` (`F1=0.4216`, `TP=133, FP=187, FN=178`)
+  - Fold 4 (`tojime_no_siora`, `46` pages): `0.9969` (`F1=0.6078`, `TP=203, FP=131, FN=131`)
 
 ### Japanese OCR (`MangaOcr`, All `1,586` Non-Empty Regions Across 5 Folds)
 
@@ -119,5 +125,5 @@ Matched Phase 2 blind-rated `S2` rows against final Phase 3/4 outputs (`61` HI /
 
 ## 7. Remaining Limitations & Recommendations
 
-- **CPU Throughput:** Even at `input_size=640`, CPU detection takes ~79 s/page; batch full-corpus 214-page detection should run on Colab/Kaggle GPU via `scripts/run_full_detect_gpu.py`.
+- **CPU Throughput (Resolved for OpenMantra):** Full `214`-page OpenMantra detection was completed on Colab T4 GPU via `scripts/run_full_detect_gpu.py` and cached in `data/work/detect/` for instant Live Studio demo runs; only custom user-uploaded pages run live CPU detection (~79 s/page at `input_size=640`).
 - **IndicTrans2 Access:** `ai4bharat/indictrans2-en-indic-dist-200M` requires an accepted Hugging Face model license + `HF_TOKEN` for local inference.
