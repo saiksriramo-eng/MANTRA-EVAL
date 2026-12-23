@@ -1,5 +1,4 @@
 # Architecture & Verification Decisions
-
 Every verified fact, version pin, dataset observation, and design choice is logged here with its source and date.
 
 ---
@@ -50,3 +49,16 @@ Every verified fact, version pin, dataset observation, and design choice is logg
   - Always applying `9x9` morphological closing even when `text_mask` is provided prevents anti-aliased stroke halos from fragmenting bubbles; scaling `margin_px <= min(6.0, 0.06 * min(bw, bh, box_w, box_h))` stops over-erosion in narrow vertical bubbles (raising 5-fold bubble `proxy_ok` to `90.17%`).
   - Narrowing flat-median fill threshold in `erase_region` from `std < 25.0` to `std < 8.0` routes gradient skies to Telea inpainting, eliminating flat blotches.
   - Unlocking `n_best = 5` in `runner.py` & `pipeline.py` with adaptive `max_words_hint = 4` for compact bubbles (`fw < 75` or `fw * fh < 6000`) reaches `100.00%` (`225/225`) oracle fit in both HI and TE.
+
+---
+
+## 2026-12-23 — Full 214-Page GPU Detection & Artwork-Preserving Erasure
+
+- **Full 214-Page GPU Detection (`outputs/metrics/detect_5fold_summary.json`, `data/work/detect/`):**
+  - Ran `ComicTextDetector` (`input_size=1024`) across all `214` OpenMantra pages on Colab T4 GPU (`scripts/run_full_detect_gpu.py`) and integrated cached detection JSONs and text masks locally for instant Demo UI Live Studio runs (`214/214` cached).
+  - Recomputed corpus-wide IoU locally across all `214` pages (`1,592` regions): `IoU >= 0.1` F1 = `0.9778` (`TP=1563, FP=42, FN=29`), `IoU >= 0.3` F1 = `0.7776`, `IoU >= 0.5` F1 = `0.4504`; 5-fold macro `mean_centre_hit_recall = 0.9859` (`0.9814, 0.9751, 0.9862, 0.9897, 0.9969`) and `mean_matched_iou = 0.6302`.
+- **Artwork-Preserving Erasure & Merged-Bubble Separation (`exp_07_artwork_preserving_erase`):**
+  - Classified textured, screentone, and leaked open regions (`filled_area` post-fill check + outer dark-wall check + panel-border clamping) cleanly as `free_text` in `src/mantraindic/bubble.py`, and added Voronoi sibling separation (`exclude_boxes`) in `src/mantraindic/pipeline.py` to prevent overlapping multi-bubble text collisions.
+  - Stopped running global `stroke_mask` subtraction over `text_mask` on non-flat backgrounds in `src/mantraindic/erase.py`, lowered artwork mask dilation from `7×7` (`3 px`) to `3×3` (`1 px`) with targeted pure-white (`> 224`) artist-halo stepping over darker screentone, restricted `_collect_reading_axis_overflow` strictly outside `(x0, y0, x1, y1)`, and added halftone-preserving inpainting (`_inpaint_preserving_screentone`).
+  - Improved 5-fold `bubble_proxy_ok` across all `1,592` gold regions to `0.9582` (`95.82%`), and lifted 25-page non-oracle E2E Telugu fit from `193/196` (`98.47%`) to `194/196` (`98.98%`).
+

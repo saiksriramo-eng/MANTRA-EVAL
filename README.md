@@ -5,14 +5,14 @@ End-to-end Japanese-to-Indic (**Hindi** & **Telugu**) manga translation, bubble-
 ## Architecture
 
 1. **Text Detection (`src/mantraindic/detect.py`):** `ComicTextDetectorWrapper` (`third_party/comic-text-detector`, `input_size=1024`, `score_threshold=0.3`) with Hungarian IoU & centre-hit evaluation.
-2. **Bubble Interior Estimation (`src/mantraindic/bubble.py`):** Connected-component bubble segmentation, `9x9` morphological text-stroke bridging, distance-transform safety margin capped to box scale (`<= 6.0` px), and centered axis-aligned `fit_rect` expansion (`bubble` vs `free_text`).
+2. **Bubble Interior Estimation (`src/mantraindic/bubble.py`):** Connected-component bubble segmentation, `9x9` morphological text-stroke bridging, distance-transform safety margin capped to box scale (`<= 6.0` px), textured/leaked `free_text` detection with panel-border clamping, and Voronoi sibling separation (`exclude_boxes`) for merged bubbles (`95.82%` 5-fold `proxy_ok` across `1,592` regions).
 3. **Japanese OCR (`src/mantraindic/ocr.py`):** `MangaOcrWrapper` (`kha-white/manga-ocr-base`) with `4%` box padding and minimum-ink gating (`CER` & normalized exact match).
 4. **Translation & Candidate Selection (`src/mantraindic/translate/`):**
    - **`S1`:** `JA -> EN` (Gemini LLM) `-> Indic` (`ai4bharat/indictrans2-en-indic-dist-200M`)
    - **`S2` (Primary):** Direct `JA -> Indic` (Gemini LLM, `gemini-3.5-flash-lite`) with `3` prev / `1` next context lines, per-book character glossaries (`configs/characters.yaml`), script-purity filtering (`is_target_script_pure`), and adaptive length budgets for narrow bubbles
    - **`S3` (Oracle Diagnostic):** Ground-truth `EN -> IndicTrans2`
    - Fit-aware `n_best=5` selection (`select_candidate`) picking the first script-pure candidate that fits inside `fit_rect` at `>= 11` px.
-5. **Erasure (`src/mantraindic/erase.py`):** Flat median fill for uniform bubbles (`std < 8.0`) and Telea inpainting for shaded/gradient skies and `free_text`.
+5. **Erasure (`src/mantraindic/erase.py`):** Flat median fill for uniform bubbles (`std < 8.0`) and artwork-preserving `1 px` masked + halftone-preserving Telea inpainting for shaded/screentone skies and `free_text`.
 6. **Typesetting (`src/mantraindic/typeset/`):** `PlaywrightBrowserRenderer` (HarfBuzz/Chromium Indic shaping for Devanagari & Telugu using `NotoSansDevanagari-Regular.ttf` / `NotoSansTelugu-Regular.ttf`) with binary-search font sizing (`11`–`40` px, `line_height=1.45`).
 
 ---

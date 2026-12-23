@@ -11,7 +11,8 @@
 We built and evaluated an end-to-end Japanese-to-Indic manga translation and typesetting pipeline (**MantraIndic**), moving from Phase 2 baseline system selection through Phase 3 error-driven engineering and full non-oracle validation:
 
 - **Selected Production System (`S2`):** Direct `JA -> Indic` translation (`gemini-3.5-flash-lite`) with `3` previous / `1` next context lines, per-book character glossaries (`configs/characters.yaml`), script-purity filtering, and fit-aware `n_best=5` candidate selection.
-- **Bubble Fit Breakthrough:** Fixed over-erosion and text-mask halo splitting in `src/mantraindic/bubble.py`, raising 5-fold bubble `proxy_ok` from **`63.50%` → `90.17%`** (+26.67 pts).
+- **Bubble Fit Breakthrough:** Fixed over-erosion and text-mask halo splitting in `src/mantraindic/bubble.py` (Phase 3: `63.50%` → `90.17%`), then added screentone/open-leak `free_text` detection, panel-border clamping, and merged-bubble Voronoi separation (Phase 4 `Exp 7`: **`95.82%`** across all `1,592` gold regions).
+- **Full 214-Page GPU Detection & Artwork-Safe Erasure:** Integrated Colab T4 GPU detection across all `214/214` OpenMantra pages (`IoU >= 0.1` F1 = **`0.9778`**, 5-fold macro `centre_hit_recall = 0.9859`) and eliminated background artwork blurring on textured skies, character faces, and sleeves.
 - **Zero-Overflow Translation Fit (225 Gold Regions):**
   - **Hindi (`S2`):** `96.00%` (`19.0 px`) → **`100.00%`** (`23.0 px` oracle / `24.0 px` non-oracle OCR).
   - **Telugu (`S2`):** `88.89%` (`15.0 px`) → **`100.00%`** (`19.0 px` oracle) / **`99.56%`** (`18.0 px` non-oracle OCR).
