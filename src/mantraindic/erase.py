@@ -72,8 +72,66 @@ def _collect_reading_axis_overflow(
         if connects_to_seed or in_reading_strip:
             extra[comp_mask] = 255
 
+    # Only add clipped overflow strokes strictly outside the original box
+    extra[iy0:iy1, ix0:ix1] = 0
     ext_mask = cv2.bitwise_or(ext_mask, extra)
     return (ex0, ey0, ex1, ey1), ext_mask
+
+
+def _inpaint_preserving_screentone(roi_rgb: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """Inpaint mask with Telea base while preserving local halftone screentone dots."""
+    base_rgb = cv2.inpaint(roi_rgb, mask, inpaintRadius=2, flags=cv2.INPAINT_TELEA)
+    m_bool = mask > 0
+    if not np.any(m_bool) or np.all(m_bool):
+        return base_rgb
+
+    ext = ~m_bool
+    if int(ext.sum()) < 40:
+        return base_rgb
+
+    base_f = base_rgb.astype(np.float32)
+    smooth = cv2.GaussianBlur(base_f, (9, 9), 0)
+    detail = base_f - smooth
+    base_gray = cv2.cvtColor(base_rgb, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    smooth_gray = cv2.GaussianBlur(base_gray, (9, 9), 0)
+
+    gx = cv2.Sobel(base_gray, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(base_gray, cv2.CV_32F, 0, 1, ksize=3)
+    grad = np.hypot(gx, gy)
+    near_edge = cv2.dilate((grad >= 85.0).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    near_mask = cv2.dilate(mask, np.ones((5, 5), np.uint8)) > 0
+    donor_ok = ext & (~near_edge) & (~near_mask)
+    if int(donor_ok.sum()) < 30:
+        return base_rgb
+
+    h, w = mask.shape
+    out = base_f.copy()
+    ys, xs = np.where(m_bool)
+    shifts = [
+        (0, -12), (0, 12), (0, -20), (0, 20), (0, -28), (0, 28), (0, -40), (0, 40),
+        (-12, 0), (12, 0), (-20, 0), (20, 0), (-28, 0), (28, 0),
+        (-16, -16), (-16, 16), (16, -16), (16, 16),
+    ]
+    best_cost = np.full(len(ys), 1e9, dtype=np.float32)
+    best_val = np.zeros((len(ys), 3), dtype=np.float32)
+    target_l = smooth_gray[ys, xs]
+
+    for dy, dx in shifts:
+        ny = np.clip(ys + dy, 0, h - 1)
+        nx = np.clip(xs + dx, 0, w - 1)
+        valid = donor_ok[ny, nx]
+        l_diff = np.abs(smooth_gray[ny, nx] - target_l)
+        cost = np.where(valid & (l_diff < 25.0), l_diff + 0.15 * np.hypot(dy, dx), 1e9)
+        better = cost < best_cost
+        if np.any(better):
+            best_cost[better] = cost[better]
+            best_val[better] = out[ys[better], xs[better]] + detail[ny[better], nx[better]]
+
+    apply = (best_cost < 1e8) & (target_l < 245.0) & (target_l > 20.0)
+    if np.any(apply):
+        ay, ax = ys[apply], xs[apply]
+        out[ay, ax] = np.clip(best_val[apply], 0, 255)
+    return out.astype(np.uint8)
 
 
 def erase_region(
@@ -86,9 +144,10 @@ def erase_region(
 ) -> np.ndarray:
     """Erase text strokes in-place on a copy of image_rgb for one region.
 
-    For `bubble` regions: fills the dilated text mask with the median colour of
-    non-text interior pixels when the interior is flat, else falls back to Telea inpaint.
-    For `free_text` regions: uses Telea inpaint on the dilated mask.
+    For clean flat `bubble` regions: fills the dilated text mask with the median
+    background color. For `free_text` or textured/illustrated regions: preserves
+    surrounding artwork by avoiding global stroke subtraction over text_mask, keeping
+    dilation tight, and preserving halftone screentone detail during inpainting.
     """
     out = image_rgb.copy()
     h, w = out.shape[:2]
@@ -98,59 +157,87 @@ def erase_region(
     x1 = max(x0 + 1, min(x1, w))
     y1 = max(y0 + 1, min(y1, h))
 
-    # Build a full-page binary mask of the text to erase within this box
-    local_mask = np.zeros((y1 - y0, x1 - x0), dtype=np.uint8)
     roi_gray = cv2.cvtColor(out[y0:y1, x0:x1], cv2.COLOR_RGB2GRAY)
-    if text_mask is not None and text_mask.shape == (y1 - y0, x1 - x0):
-        local_mask = (text_mask > 127).astype(np.uint8) * 255
-        local_bg = cv2.medianBlur(roi_gray, 15)
-        stroke_mask = ((local_bg.astype(np.int16) - roi_gray.astype(np.int16)) > 45).astype(np.uint8) * 255
-        if interior.kind != "bubble":
-            local_mask = cv2.bitwise_or(local_mask, stroke_mask)
-        else:
-            # Inside bubble polygon (safely eroded away from bubble wall), catch strokes missed by text_mask
-            poly_mask = np.zeros((h, w), dtype=np.uint8)
-            cv2.fillPoly(poly_mask, [interior.interior_polygon], 255)
-            safe_poly = cv2.erode(poly_mask[y0:y1, x0:x1], np.ones((5, 5), np.uint8))
-            local_mask = cv2.bitwise_or(local_mask, cv2.bitwise_and(stroke_mask, safe_poly))
-    else:
-        if interior.kind == "bubble":
-            local_mask = (roi_gray < bright_threshold).astype(np.uint8) * 255
-        else:
-            # For free_text on gradients/artwork, target sharp dark strokes relative to local background
-            local_bg = cv2.medianBlur(roi_gray, 15)
-            local_mask = ((local_bg.astype(np.int16) - roi_gray.astype(np.int16)) > 45).astype(np.uint8) * 255
+    has_tm = text_mask is not None and text_mask.shape == (y1 - y0, x1 - x0) and bool(np.any(text_mask > 127))
 
-    # Extend along reading axis if a clipped thin stroke (e.g., vertical 'ー') crosses box boundary
+    poly_mask = np.zeros((h, w), dtype=np.uint8)
+    cv2.fillPoly(poly_mask, [interior.interior_polygon], 255)
+    box_poly = poly_mask[y0:y1, x0:x1]
+    poly_area = int((poly_mask > 0).sum())
+
+    is_flat_bubble = False
+    if interior.kind == "bubble" and poly_area <= 0.32 * h * w:
+        if has_tm:
+            bg_roi = roi_gray[text_mask <= 127]
+            if bg_roi.size < 20 or (float(np.std(bg_roi)) < 18.0 and float(np.median(bg_roi)) >= bright_threshold - 10):
+                is_flat_bubble = True
+        else:
+            bg_px = out[y0:y1, x0:x1][(box_poly > 0) & (roi_gray >= bright_threshold)]
+            if len(bg_px) >= 10 and float(np.std(bg_px)) < 8.0:
+                is_flat_bubble = True
+
     full_gray = cv2.cvtColor(out, cv2.COLOR_RGB2GRAY)
+
+    if is_flat_bubble:
+        local_mask = (roi_gray < bright_threshold).astype(np.uint8) * 255
+        if has_tm:
+            tm_bin = (text_mask > 127).astype(np.uint8) * 255
+            local_bg = cv2.medianBlur(roi_gray, 15)
+            stroke_mask = ((local_bg.astype(np.int16) - roi_gray.astype(np.int16)) > 45).astype(np.uint8) * 255
+            safe_poly = cv2.erode(box_poly, np.ones((5, 5), np.uint8))
+            local_mask = cv2.bitwise_or(tm_bin, cv2.bitwise_and(stroke_mask, safe_poly))
+
+        (ex0, ey0, ex1, ey1), ext_mask = _collect_reading_axis_overflow(
+            full_gray, (x0, y0, x1, y1), local_mask
+        )
+        if dilate_px > 0:
+            kernel = np.ones((dilate_px * 2 + 1, dilate_px * 2 + 1), np.uint8)
+            ext_mask = cv2.dilate(ext_mask, kernel, iterations=1)
+
+        ext_poly = poly_mask[ey0:ey1, ex0:ex1]
+        bg_pixels = out[ey0:ey1, ex0:ex1][(ext_poly > 0) & (ext_mask == 0)]
+        if len(bg_pixels) >= 10 and float(np.std(bg_pixels)) < 8.0:
+            fill_color = np.median(bg_pixels, axis=0).astype(np.uint8)
+            out[ey0:ey1, ex0:ex1][ext_mask > 0] = fill_color
+            return out
+
+    # Non-flat / free_text / artwork-preserving path
+    if has_tm:
+        local_mask = (text_mask > 127).astype(np.uint8) * 255
+    else:
+        local_bg = cv2.medianBlur(roi_gray, 15)
+        local_mask = ((local_bg.astype(np.int16) - roi_gray.astype(np.int16)) > 45).astype(np.uint8) * 255
+
     (ex0, ey0, ex1, ey1), ext_mask = _collect_reading_axis_overflow(
         full_gray, (x0, y0, x1, y1), local_mask
     )
 
-    if dilate_px > 0:
-        kernel = np.ones((dilate_px * 2 + 1, dilate_px * 2 + 1), np.uint8)
-        ext_mask = cv2.dilate(ext_mask, kernel, iterations=1)
-
-    if interior.kind == "bubble":
-        # Compute interior mask inside the extended box to find non-text background color
-        poly_mask = np.zeros((h, w), dtype=np.uint8)
-        cv2.fillPoly(poly_mask, [interior.interior_polygon], 255)
-        box_poly = poly_mask[ey0:ey1, ex0:ex1]
-        bg_pixels = out[ey0:ey1, ex0:ex1][(box_poly > 0) & (ext_mask == 0)]
-        if len(bg_pixels) >= 10:
-            std = float(np.std(bg_pixels))
-            if std < 8.0:
-                fill_color = np.median(bg_pixels, axis=0).astype(np.uint8)
-                out[ey0:ey1, ex0:ex1][ext_mask > 0] = fill_color
-                return out
-
-    # Fallback / free_text: Telea inpainting on ROI with small context border
-    pad = 8
+    pad = 40
     rx0, ry0 = max(0, ex0 - pad), max(0, ey0 - pad)
     rx1, ry1 = min(w, ex1 + pad), min(h, ey1 + pad)
-    roi = out[ry0:ry1, rx0:rx1]
-    inpaint_mask = np.zeros((ry1 - ry0, rx1 - rx0), dtype=np.uint8)
-    inpaint_mask[ey0 - ry0 : ey1 - ry0, ex0 - rx0 : ex1 - rx0] = ext_mask
-    inpainted = cv2.inpaint(roi, inpaint_mask, inpaintRadius=3, flags=cv2.INPAINT_TELEA)
-    out[ry0:ry1, rx0:rx1] = inpainted
+    ext_gray = full_gray[ry0:ry1, rx0:rx1]
+
+    tm_full = np.zeros((ry1 - ry0, rx1 - rx0), dtype=np.uint8)
+    tm_full[ey0 - ry0 : ey1 - ry0, ex0 - rx0 : ex1 - rx0] = ext_mask
+
+    art_dil = 1 if dilate_px > 0 else 0
+    inpaint_mask = (
+        cv2.dilate(tm_full, np.ones((art_dil * 2 + 1, art_dil * 2 + 1), np.uint8), iterations=1)
+        if art_dil > 0
+        else tm_full
+    )
+    if has_tm:
+        outer_ring = (
+            cv2.dilate(tm_full, np.ones((19, 19), np.uint8)) > 0
+        ) & (cv2.dilate(tm_full, np.ones((7, 7), np.uint8)) == 0)
+        med_outer = float(np.median(ext_gray[outer_ring])) if np.any(outer_ring) else 240.0
+        # When exterior is shaded/screentone, step slightly past pure-white glyph halos
+        # without ever expanding onto dark/mid-tone linework, skin, eyes, or hair.
+        if med_outer < 225.0:
+            near_halo = (cv2.dilate(tm_full, np.ones((9, 9), np.uint8)) > 0) & (ext_gray > 224)
+            inpaint_mask = np.where((inpaint_mask > 0) | near_halo, 255, 0).astype(np.uint8)
+
+    out[ry0:ry1, rx0:rx1] = _inpaint_preserving_screentone(
+        out[ry0:ry1, rx0:rx1], inpaint_mask
+    )
     return out

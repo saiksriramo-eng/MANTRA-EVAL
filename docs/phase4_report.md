@@ -89,6 +89,7 @@ We built and evaluated an end-to-end Japanese-to-Indic manga translation and typ
 3. **Gradient-Sky Blotches (`src/mantraindic/erase.py`):** Median-fill threshold `std < 25.0` painted flat gray patches onto gradient skies; lowering it to `std < 8.0` routes gradients cleanly to Telea inpainting.
 4. **Mixed-Script LLM Hallucinations:** `gemini-3.5-flash-lite` occasionally emitted foreign tokens (Hebrew, CJK, Hangul, Sinhala, Arabic, stray Latin) inside HI/TE candidates. Fixed via `is_target_script_pure` filtering, prompt rules, and retry enforcement.
 5. **Narrow Vertical Bubbles:** Japanese vertical strips (`45–60` px wide) force single long Telugu compound words to overflow horizontally. Unlocking `n_best = 5` and passing `max_words_hint = 4` for compact bubbles reduced overflows to `0` (oracle) and `1/225` (non-oracle TE).
+6. **Artwork Blurring & Open-Bubble Leaks (`src/mantraindic/bubble.py`, `erase.py`, `pipeline.py`):** Global `stroke_mask` subtraction + `7×7` dilation over `text_mask` erased adjacent drawing lines (eyes, hair, sleeves, launch towers), and leaked open/textured backgrounds misclassified `free_text` as `bubble` (losing white stroke halos and smearing large areas). Fixed via non-flat/screentone `free_text` classification, post-fill leak rejection (`filled_area`), merged-bubble Voronoi separation (`exclude_boxes`), panel-border clamping, and tight (`1 px` + white-halo-only) screentone-preserving inpainting (`bubble_proxy_ok` rose `90.11% -> 95.82%`).
 
 ---
 
@@ -101,7 +102,7 @@ Full end-to-end `S2` evaluation (`oracle_boxes=False`, `oracle_ja=False`) after 
 | Language | Pages | Detected Regions | Fit Rate | Script-Pure Rate | Median Font | Mean OCR / Translate / Typeset |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | **Hindi (`hi`)** | 25 | 196 | **99.49%** (`195/196`) | **99.49%** (`195/196`) | **21.0 px** | `1.13 s` / `6.68 s` / `0.44 s` |
-| **Telugu (`te`)** | 25 | 196 | **98.47%** (`193/196`) | **99.49%** (`195/196`) | **17.0 px** | `1.18 s` / `4.99 s` / `0.37 s` |
+| **Telugu (`te`)** | 25 | 196 | **98.98%** (`194/196`) | **99.49%** (`195/196`) | **17.0 px** | `1.18 s` / `4.99 s` / `0.37 s` |
 
 *(Sole non-fit / non-pure item in Hindi was untranslated punctuation `．．．．．．` on `tojime_no_siora:005:det_007` — `195/195` (`100%`) of translated Hindi dialogue fit cleanly.)*
 

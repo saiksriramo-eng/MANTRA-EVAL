@@ -129,6 +129,35 @@ def _expand_box(
     )
 
 
+def _clamp_box_to_panel_borders(
+    gray: np.ndarray,
+    box_xyxy: tuple[int, int, int, int],
+    exp_xyxy: tuple[int, int, int, int],
+) -> tuple[int, int, int, int]:
+    """Clamp expanded free_text box so it does not cross solid dark panel frames."""
+    x0, y0, x1, y1 = box_xyxy
+    ex0, ey0, ex1, ey1 = exp_xyxy
+    dark = gray < 65
+
+    for y in range(y0 - 1, ey0 - 1, -1):
+        if float(dark[y, x0:x1].mean()) >= 0.70:
+            ey0 = min(y0, y + 4)
+            break
+    for y in range(y1, ey1):
+        if float(dark[y, x0:x1].mean()) >= 0.70:
+            ey1 = max(y1, y - 4)
+            break
+    for x in range(x0 - 1, ex0 - 1, -1):
+        if float(dark[y0:y1, x].mean()) >= 0.70:
+            ex0 = min(x0, x + 4)
+            break
+    for x in range(x1, ex1):
+        if float(dark[y0:y1, x].mean()) >= 0.70:
+            ex1 = max(x1, x - 4)
+            break
+    return (ex0, ey0, max(ex0 + 8, ex1), max(ey0 + 8, ey1))
+
+
 def estimate_bubble_interior(
     image: np.ndarray,
     box_xyxy: tuple[int, int, int, int],
@@ -136,6 +165,7 @@ def estimate_bubble_interior(
     bright_threshold: int = 200,
     safety_margin_ratio: float = 0.06,
     free_text_expand_ratio: float = 0.25,
+    exclude_boxes: list[tuple[int, int, int, int]] | None = None,
 ) -> BubbleInterior:
     """Estimate bubble interior polygon and largest inscribed fit_rect."""
     if image.ndim == 3:
@@ -150,6 +180,48 @@ def estimate_bubble_interior(
     x1 = max(x0 + 1, min(x1, img_w))
     y1 = max(y0 + 1, min(y1, img_h))
     box_area = max(1, (x1 - x0) * (y1 - y0))
+    cx = (x0 + x1) // 2
+    cy = (y0 + y1) // 2
+
+    def _free_text_fallback() -> BubbleInterior:
+        exp = _expand_box((x0, y0, x1, y1), img_w, img_h, free_text_expand_ratio)
+        exp = _clamp_box_to_panel_borders(gray, (x0, y0, x1, y1), exp)
+        if exclude_boxes:
+            ex0, ey0, ex1, ey1 = exp
+            for sx0, sy0, sx1, sy1 in exclude_boxes:
+                if sx0 <= cx <= sx1 and sy0 <= cy <= sy1:
+                    continue
+                if min(ex1, sx1) > max(ex0, sx0) and min(ey1, sy1) > max(ey0, sy0):
+                    scx, scy = (sx0 + sx1) // 2, (sy0 + sy1) // 2
+                    if abs(scx - cx) >= abs(scy - cy):
+                        mid_x = (cx + scx) // 2
+                        if scx > cx and sx0 > x1:
+                            ex1 = min(ex1, max(x1, mid_x - 2))
+                        elif scx < cx and sx1 < x0:
+                            ex0 = max(ex0, min(x0, mid_x + 2))
+                    else:
+                        mid_y = (cy + scy) // 2
+                        if scy > cy and sy0 > y1:
+                            ey1 = min(ey1, max(y1, mid_y - 2))
+                        elif scy < cy and sy1 < y0:
+                            ey0 = max(ey0, min(y0, mid_y + 2))
+            exp = (ex0, ey0, max(ex0 + 8, ex1), max(ey0 + 8, ey1))
+        poly = np.array(
+            [[exp[0], exp[1]], [exp[2], exp[1]], [exp[2], exp[3]], [exp[0], exp[3]]],
+            dtype=np.int32,
+        )
+        return BubbleInterior(
+            interior_polygon=poly,
+            fit_rect=exp,
+            kind="free_text",
+            confidence=0.3,
+        )
+
+    # Free text over screentone, gradients, or artwork has textured/dark non-text background
+    if text_mask is not None and text_mask.shape == (y1 - y0, x1 - x0) and np.any(text_mask > 127):
+        bg_roi = gray[y0:y1, x0:x1][text_mask <= 127]
+        if bg_roi.size >= 20 and (float(np.std(bg_roi)) > 20.0 or float(np.median(bg_roi)) < 190.0):
+            return _free_text_fallback()
 
     bw = (gray > bright_threshold).astype(np.uint8)
 
@@ -162,8 +234,6 @@ def estimate_bubble_interior(
     )
 
     _num_labels, labels = cv2.connectedComponents(bw)
-    cx = (x0 + x1) // 2
-    cy = (y0 + y1) // 2
     lab = int(labels[cy, cx])
     if lab == 0:
         box_labels = labels[y0:y1, x0:x1]
@@ -171,19 +241,6 @@ def estimate_bubble_interior(
         if nz.size > 0:
             vals, counts = np.unique(nz, return_counts=True)
             lab = int(vals[int(np.argmax(counts))])
-
-    def _free_text_fallback() -> BubbleInterior:
-        exp = _expand_box((x0, y0, x1, y1), img_w, img_h, free_text_expand_ratio)
-        poly = np.array(
-            [[exp[0], exp[1]], [exp[2], exp[1]], [exp[2], exp[3]], [exp[0], exp[3]]],
-            dtype=np.int32,
-        )
-        return BubbleInterior(
-            interior_polygon=poly,
-            fit_rect=exp,
-            kind="free_text",
-            confidence=0.3,
-        )
 
     if lab == 0:
         return _free_text_fallback()
@@ -204,6 +261,19 @@ def estimate_bubble_interior(
     filled = np.zeros_like(comp)
     cv2.drawContours(filled, [main_contour], -1, 1, thickness=cv2.FILLED)
 
+    # Check post-fill area to catch open bubbles that leak into page gutters/panels
+    filled_area = int(filled.sum())
+    if filled_area > 0.32 * gray.size or (
+        filled_area > 0.15 * gray.size and filled_area > 9.0 * box_area
+    ):
+        return _free_text_fallback()
+
+    if filled_area > 12.0 * box_area:
+        dil3 = cv2.dilate(filled, np.ones((7, 7), np.uint8))
+        ring = (dil3 > 0) & (filled == 0)
+        if np.any(ring) and float((gray[ring] < 140).mean()) < 0.28:
+            return _free_text_fallback()
+
     # Simplify polygon slightly
     eps = 0.01 * cv2.arcLength(main_contour, True)
     approx = cv2.approxPolyDP(main_contour, eps, True).reshape(-1, 2).astype(np.int32)
@@ -213,6 +283,26 @@ def estimate_bubble_interior(
     bx, by, bw_px, bh_px = cv2.boundingRect(main_contour)
     margin_px = min(6.0, max(2.0, safety_margin_ratio * min(bw_px, bh_px, x1 - x0, y1 - y0)))
     valid_mask = (dist >= margin_px).astype(np.uint8)
+
+    # Keep merged double-bubbles separated by masking sibling text boxes and Voronoi half-planes
+    if exclude_boxes:
+        yy, xx = np.ogrid[:img_h, :img_w]
+        for sx0, sy0, sx1, sy1 in exclude_boxes:
+            if sx0 <= cx <= sx1 and sy0 <= cy <= sy1:
+                continue
+            sx0_c, sy0_c = max(0, sx0 - 4), max(0, sy0 - 4)
+            sx1_c, sy1_c = min(img_w, sx1 + 4), min(img_h, sy1 + 4)
+            valid_mask[sy0_c:sy1_c, sx0_c:sx1_c] = 0
+            scx = max(0, min(img_w - 1, (sx0 + sx1) // 2))
+            scy = max(0, min(img_h - 1, (sy0 + sy1) // 2))
+            if filled[scy, scx] > 0:
+                closer_to_other = ((xx - scx) ** 2 + (yy - scy) ** 2) <= (
+                    (xx - cx) ** 2 + (yy - cy) ** 2 + 16
+                )
+                valid_mask[closer_to_other] = 0
+        # Always keep self box valid where bubble mask itself is valid
+        self_valid = (dist >= margin_px).astype(np.uint8)
+        valid_mask[y0:y1, x0:x1] = np.maximum(valid_mask[y0:y1, x0:x1], self_valid[y0:y1, x0:x1])
 
     seed_x, seed_y = cx, cy
     if valid_mask[seed_y, seed_x] == 0:

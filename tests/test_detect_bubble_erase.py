@@ -76,3 +76,49 @@ def test_erase_region_clipped_vertical_dash():
 
     assert np.min(erased[30:80, 68:73]) > 180
     assert np.min(erased[4:7, 10:130]) < 30
+
+
+def test_free_text_erase_preserves_nearby_line_art():
+    # Halftone screentone / gradient artwork with dark drawing line right beside text_mask
+    img = np.full((220, 220, 3), 185, dtype=np.uint8)
+    img[::4, ::4] = 240  # halftone texture
+    # Dark vertical character line-art inside text bounding box at x=88
+    cv2.line(img, (88, 50), (88, 160), (15, 15, 15), 2)
+    # Dark text column at x=112..120 (inside text_mask)
+    cv2.rectangle(img, (112, 70), (120, 140), (10, 10, 10), -1)
+
+    box = (80, 60, 140, 150)
+    tm = np.zeros((90, 60), dtype=np.uint8)
+    tm[10:80, 32:40] = 255  # covers only text pixels, NOT character line at x=88 (col 8)
+
+    interior = estimate_bubble_interior(img, box, text_mask=tm)
+    assert interior.kind == "free_text"
+
+    erased = erase_region(img, box, interior, text_mask=tm)
+    # Text area was erased (>140), while nearby drawing line at x=88 remains dark/sharp (<40)
+    assert float(np.mean(erased[75:135, 113:119])) > 140
+    assert np.min(erased[75:135, 87:90]) < 40
+
+
+def test_merged_bubble_separates_siblings_and_clamps_panel_border():
+    img = np.full((240, 300, 3), 40, dtype=np.uint8)
+    # Double merged white speech bubble with two dialogue columns
+    cv2.ellipse(img, (105, 120), (65, 55), 0, 0, 360, (255, 255, 255), -1)
+    cv2.ellipse(img, (195, 120), (65, 55), 0, 0, 360, (255, 255, 255), -1)
+    box_left = (85, 85, 125, 155)
+    box_right = (175, 85, 215, 155)
+    cv2.rectangle(img, (95, 95), (115, 145), (0, 0, 0), -1)
+    cv2.rectangle(img, (185, 95), (205, 145), (0, 0, 0), -1)
+
+    inter_l = estimate_bubble_interior(img, box_left, exclude_boxes=[box_right])
+    inter_r = estimate_bubble_interior(img, box_right, exclude_boxes=[box_left])
+    assert inter_l.kind == "bubble" and inter_r.kind == "bubble"
+    assert inter_l.fit_rect[2] <= box_right[0]
+    assert inter_r.fit_rect[0] >= box_left[2]
+
+    # Free-text near black panel border at y=50 must not expand across y=50
+    panel = np.full((200, 200, 3), 170, dtype=np.uint8)
+    cv2.line(panel, (10, 50), (190, 50), (10, 10, 10), 4)
+    inter_ft = estimate_bubble_interior(panel, (70, 56, 120, 130))
+    assert inter_ft.kind == "free_text"
+    assert inter_ft.fit_rect[1] >= 50

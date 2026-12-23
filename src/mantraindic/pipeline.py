@@ -132,6 +132,7 @@ class MantraPipeline:
         ocr_texts: list[str] = []
         ocr_times: list[float] = []
         for idx, reg in enumerate(det_regions):
+            sibling_boxes = [r.box_xyxy for j, r in enumerate(det_regions) if j != idx]
             interior = estimate_bubble_interior(
                 image_rgb,
                 reg.box_xyxy,
@@ -139,6 +140,7 @@ class MantraPipeline:
                 bright_threshold=int(b_cfg.get("bright_threshold", 200)),
                 safety_margin_ratio=float(b_cfg.get("safety_margin_ratio", 0.06)),
                 free_text_expand_ratio=float(b_cfg.get("free_text_expand_ratio", 0.25)),
+                exclude_boxes=sibling_boxes,
             )
             interiors.append(interior)
 
