@@ -321,6 +321,58 @@
       color: var(--text-sec);
     }
 
+    /* SECTION HEADER & CHAPTER FILTER BAR */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 6px 0 14px;
+      padding-top: 14px;
+      border-top: 1px solid #2b2b2b;
+    }
+    .section-head h3 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-head .count-pill {
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--bg-subtle);
+      color: var(--text-sec);
+      padding: 2px 9px;
+      border-radius: 12px;
+    }
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .filter-pill {
+      background: var(--bg-deep);
+      color: var(--text-sec);
+      border: 1px solid #353535;
+      border-radius: 4px;
+      padding: 5px 11px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .filter-pill:hover { color: #fff; border-color: #5a5a5a; }
+    .filter-pill.active {
+      background: var(--red);
+      color: #fff;
+      border-color: var(--red);
+      font-weight: 600;
+    }
+
     /* 2-COLUMN ACTION BANNERS BELOW GRID (like MANGA Plus wide promo banners) */
     .promo-row {
       display: grid;
@@ -798,6 +850,12 @@
           <div id="top-featured-host"></div>
           <div id="updates-grid-5" class="updates-grid-5"></div>
 
+          <div class="section-head">
+            <h3>All Translated Chapters <span class="count-pill" id="chapters-count-pill">0 pages</span></h3>
+            <div class="filter-pills" id="book-filter-pills"></div>
+          </div>
+          <div id="chapters-grid-5" class="updates-grid-5"></div>
+
           <div class="promo-row">
             <div class="promo-banner" id="promo-live">
               <div>
@@ -842,6 +900,7 @@
           <button class="mp-btn" id="reader-prev">&lsaquo; Prev</button>
           <select class="mp-select" id="reader-page-select"></select>
           <button class="mp-btn" id="reader-next">Next &rsaquo;</button>
+          <span class="mono" id="reader-counter" style="font-size:12.5px;color:var(--text-muted);margin-left:4px;"></span>
         </div>
 
         <div class="bar-group">
@@ -983,6 +1042,7 @@
       bootstrap: null,
       activeTab: "updates",
       searchQuery: "",
+      activeBookFilter: "ALL",
       readerIdx: 0,
       readerMode: "wipe",
       readerLang: "hi",
@@ -1220,12 +1280,13 @@
         });
       }
 
-      // 5-column portrait grid (MANGA Plus style)
+      // 5-column portrait grid (Series Overview)
       $("updates-grid-5").innerHTML = books.map((b) => {
         const demoIdx = showcase.findIndex((s) => s.book_title === b.book_title);
+        const bookShowcase = showcase.filter((s) => s.book_title === b.book_title);
         const demoItem = demoIdx >= 0 ? showcase[demoIdx] : null;
         const imgSrc = demoItem?.langs[prefLang]?.image_url || b.cover_url;
-        const chapStr = demoItem ? `#${demoItem.page_id.split(":")[1]}` : `#001`;
+        const chapStr = bookShowcase.length > 1 ? `${bookShowcase.length} ch` : (demoItem ? `#${demoItem.page_id.split(":")[1]}` : `#001`);
         return `
           <div class="mp-title-card" data-book="${esc(b.book_title)}" data-demo-idx="${demoIdx}">
             <div class="mp-title-thumb">
@@ -1257,15 +1318,77 @@
         });
       });
 
-      // Right sidebar Hottest list (all showcase pages)
-      $("hottest-list").innerHTML = showcase.map((it, idx) => {
+      // Book filter pills + full chapter grid across all showcase pages (e.g., 25 bilingual pages)
+      const allShowcaseBooks = Array.from(new Set(showcase.map((s) => s.book_title)));
+      const pillItems = [
+        { key: "ALL", label: `All (${showcase.length})` },
+        ...allShowcaseBooks.map((bt) => ({
+          key: bt,
+          label: `${bt.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase())} (${showcase.filter((s) => s.book_title === bt).length})`,
+        })),
+      ];
+      $("book-filter-pills").innerHTML = pillItems.map((p) => `
+        <button class="filter-pill ${state.activeBookFilter === p.key ? "active" : ""}" data-filter-book="${esc(p.key)}">${esc(p.label)}</button>
+      `).join("");
+      $("book-filter-pills").querySelectorAll(".filter-pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.activeBookFilter = btn.dataset.filterBook;
+          renderUpdates();
+        });
+      });
+
+      const filteredShowcase = showcase
+        .map((it, idx) => ({ it, idx }))
+        .filter(({ it }) => {
+          const matchBook = state.activeBookFilter === "ALL" || it.book_title === state.activeBookFilter;
+          const title = it.book_title.replace(/_/g, " ").toLowerCase();
+          const matchSearch = !state.searchQuery || it.page_id.toLowerCase().includes(state.searchQuery) || title.includes(state.searchQuery);
+          return matchBook && matchSearch;
+        });
+
+      $("chapters-count-pill").textContent = `${filteredShowcase.length} ${filteredShowcase.length === 1 ? "page" : "pages"}`;
+      $("chapters-grid-5").innerHTML = filteredShowcase.map(({ it, idx }) => {
+        const imgSrc = it.langs[prefLang]?.image_url || it.original_url;
+        const regs = it.langs[prefLang]?.data?.regions || [];
+        const ov = regs.filter((r) => r.overflow).length;
+        const disp = it.book_title.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+        const pgNum = it.page_id.split(":")[1] || "001";
+        return `
+          <div class="mp-title-card" data-idx="${idx}">
+            <div class="mp-title-thumb">
+              <span class="mp-up-label sm">#${esc(pgNum)}</span>
+              <img src="${esc(imgSrc)}" alt="${esc(it.page_id)}" loading="lazy" />
+            </div>
+            <div class="mp-title-name">${esc(disp)}</div>
+            <div class="mp-title-sub">
+              <span class="chap">${regs.length} reg</span>
+              <span>${ov === 0 ? "0 ov" : `${ov} ov`} &bull; HI+TE</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+      $("chapters-grid-5").querySelectorAll(".mp-title-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          state.readerIdx = Number(card.dataset.idx);
+          state.readerSelectedIdx = 0;
+          refreshReader();
+          switchTab("reader");
+        });
+      });
+
+      // Right sidebar Hottest list (Top 8 by region density to keep sidebar height balanced)
+      const hottestItems = showcase
+        .map((it, idx) => ({ it, idx, regLen: (it.langs[prefLang]?.data?.regions || []).length }))
+        .sort((a, b) => b.regLen - a.regLen || a.idx - b.idx)
+        .slice(0, 8);
+      $("hottest-list").innerHTML = hottestItems.map(({ it, idx }, rankIdx) => {
         const regs = it.langs[prefLang]?.data?.regions || [];
         const ov = regs.filter((r) => r.overflow).length;
         const title = it.book_title.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
         return `
           <div class="ranking-row" data-idx="${idx}">
             <img src="${esc(it.langs[prefLang]?.image_url || it.original_url)}" alt="${esc(it.page_id)}" loading="lazy" />
-            <div class="ranking-num">${idx + 1}</div>
+            <div class="ranking-num">${rankIdx + 1}</div>
             <div class="ranking-info">
               <div class="ranking-title">${esc(title)}</div>
               <div class="ranking-sub">Page #${esc(it.page_id.split(":")[1] || "001")}</div>
@@ -1288,7 +1411,11 @@
     function refreshReader() {
       const items = state.bootstrap?.showcase || [];
       const sel = $("reader-page-select");
-      sel.innerHTML = items.map((it, i) => `<option value="${i}" ${i === state.readerIdx ? "selected" : ""}>${esc(it.page_id)}</option>`).join("");
+      sel.innerHTML = items.map((it, i) => {
+        const nReg = (it.langs[state.readerLang]?.data?.regions || it.langs.hi?.data?.regions || []).length;
+        return `<option value="${i}" ${i === state.readerIdx ? "selected" : ""}>${esc(it.page_id)} (${nReg} reg)</option>`;
+      }).join("");
+      $("reader-counter").textContent = items.length ? `${state.readerIdx + 1} / ${items.length}` : "0 / 0";
 
       document.querySelectorAll("#reader-mode-seg button").forEach((b) => b.classList.toggle("active", b.dataset.mode === state.readerMode));
       document.querySelectorAll("#reader-lang-seg button").forEach((b) => {

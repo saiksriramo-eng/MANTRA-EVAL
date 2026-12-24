@@ -108,11 +108,11 @@ class DemoService:
             return (0, 0)
 
     def get_showcase_items(self) -> list[dict[str, Any]]:
-        """Collect pre-rendered side-by-side showcase pages from phase4_demo and phase3_demo."""
+        """Collect pre-rendered side-by-side showcase pages from phase4_demo, e2e_non_oracle, and phase3_demo."""
         items: list[dict[str, Any]] = []
         seen_pages: set[str] = set()
 
-        for folder_name in ("phase4_demo", "phase3_demo"):
+        for folder_name in ("phase4_demo", "e2e_non_oracle", "phase3_demo"):
             demo_dir = self.outputs_dir / folder_name
             if not demo_dir.exists():
                 continue
@@ -164,6 +164,7 @@ class DemoService:
                 entry["original_url"] = orig_url
                 items.append(entry)
 
+        items.sort(key=lambda it: str(it.get("page_id", "")))
         return items
 
     def get_benchmarks(self) -> dict[str, Any]:
@@ -310,6 +311,7 @@ class DemoService:
 
         allowed_dirs = {
             "phase4_demo": self.outputs_dir / "phase4_demo",
+            "e2e_non_oracle": self.outputs_dir / "e2e_non_oracle",
             "phase3_demo": self.outputs_dir / "phase3_demo",
             "demo_live": self.outputs_dir / "demo_live",
             "uploads": self.work_dir / "demo_uploads",

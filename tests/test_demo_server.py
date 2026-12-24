@@ -162,6 +162,23 @@ translate:
             up_res = json.loads(r.read().decode("utf-8"))
             assert up_res["page_id"].startswith("upload:")
             assert set(up_res["langs"].keys()) == {"te"}
+
+        # 6. Pre-rendered e2e_non_oracle showcase loading
+        e2e_dir = tmp_path / "outputs" / "e2e_non_oracle"
+        e2e_dir.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (120, 160), (240, 240, 240)).save(e2e_dir / "demo_book_000_hi.png")
+        (e2e_dir / "demo_book_000_hi.json").write_text(
+            json.dumps({"page": "demo_book:000", "lang": "hi", "system": "S2", "regions": []}),
+            encoding="utf-8",
+        )
+        with opener.open(f"http://127.0.0.1:{port}/api/bootstrap") as r:
+            bs2 = json.loads(r.read().decode("utf-8"))
+            assert len(bs2["showcase"]) == 1
+            sc_url = bs2["showcase"][0]["langs"]["hi"]["image_url"]
+            assert "scope=e2e_non_oracle" in sc_url
+        with opener.open(f"http://127.0.0.1:{port}{sc_url}") as r:
+            assert r.status == 200
+            assert r.headers.get_content_type() == "image/png"
     finally:
         server.shutdown()
         server.server_close()
