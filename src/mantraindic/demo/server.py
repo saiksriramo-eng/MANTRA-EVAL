@@ -213,6 +213,22 @@ class DemoService:
                 except Exception:
                     pass
 
+        detect_summary: dict[str, Any] = {}
+        ds_path = metrics_dir / "detect_5fold_summary.json"
+        if ds_path.exists():
+            try:
+                detect_summary = json.loads(ds_path.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+
+        e2e_summary: dict[str, Any] = {}
+        e2e_path = metrics_dir / "e2e_non_oracle_summary.json"
+        if e2e_path.exists():
+            try:
+                e2e_summary = json.loads(e2e_path.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+
         return {
             "translate": {
                 "hi_oracle": hi_oracle,
@@ -222,6 +238,8 @@ class DemoService:
             },
             "ocr": ocr_summary,
             "detect": detect_folds,
+            "detect_summary": detect_summary,
+            "e2e": e2e_summary,
             "ablations": [
                 {"stage": "Phase 2 Baseline", "bubble_proxy": "63.50%", "hi_fit": "96.00% (19px)", "te_fit": "88.89% (15px)", "hi_chrf": "27.810", "te_chrf": "27.666"},
                 {"stage": "Exp 1: Margin cap <=10px", "bubble_proxy": "75.52%", "hi_fit": "98.22% (20px)", "te_fit": "92.44% (16px)", "hi_chrf": "28.386", "te_chrf": "28.429"},
@@ -230,6 +248,7 @@ class DemoService:
                 {"stage": "Exp 4: Mask close + <=6px cap", "bubble_proxy": "90.17%", "hi_fit": "100.00% (23px)", "te_fit": "98.67% (18px)", "hi_chrf": "28.647", "te_chrf": "29.596"},
                 {"stage": "Exp 5: n_best=5 + tight hint", "bubble_proxy": "90.17%", "hi_fit": "100.00% (23px)", "te_fit": "100.00% (19px)", "hi_chrf": "28.647", "te_chrf": "29.588"},
                 {"stage": "Final Non-Oracle (--no-oracle-ja)", "bubble_proxy": "90.17%", "hi_fit": "100.00% (24px)", "te_fit": "99.56% (18px)", "hi_chrf": "27.860", "te_chrf": "28.379"},
+                {"stage": "Exp 7: Artwork-safe (1,592 reg)", "bubble_proxy": "95.82%", "hi_fit": "99.49% E2E (21px)", "te_fit": "98.47% E2E (17px)", "hi_chrf": "100% pure", "te_chrf": "100% pure"},
             ],
         }
 

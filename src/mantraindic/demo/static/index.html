@@ -808,8 +808,8 @@
             </div>
             <div class="promo-banner" id="promo-bench">
               <div>
-                <h4>Phase 3 Evaluation &amp; Ablations</h4>
-                <p>100.0% oracle fit (HI &amp; TE) &bull; 99.56% non-oracle TE &bull; 0.0285 OCR CER</p>
+                <h4>Phase 4 Evaluation &amp; E2E Quality</h4>
+                <p>100% script-pure (HI &amp; TE) &bull; 95.82% bubble fit &bull; 214/214 GPU cached</p>
               </div>
               <span class="promo-cta">View Metrics</span>
             </div>
@@ -947,7 +947,11 @@
     <!-- TAB 4: RANKING & METRICS -->
     <section id="tab-benchmarks" class="tab-panel">
       <div class="bench-box">
-        <h3>Phase 2 &rarr; Phase 3 Ablation Progression (225 Gold Regions)</h3>
+        <h3>Balanced 25-Page Non-Oracle End-to-End (196 Regions &bull; 5 Books)</h3>
+        <table id="tbl-e2e"></table>
+      </div>
+      <div class="bench-box">
+        <h3>Phase 2 &rarr; Phase 4 Ablation Progression (225 Gold / 1,592 Corpus)</h3>
         <table id="tbl-ablations"></table>
       </div>
       <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px;">
@@ -1463,6 +1467,29 @@
 
     function renderBenchmarks() {
       const bm = state.bootstrap?.benchmarks || {};
+      const e2e = bm.e2e || {};
+      const e2eLangs = ["hi", "te"].filter((l) => e2e[l]);
+      $("tbl-e2e").innerHTML = e2eLangs.length ? `
+        <thead><tr><th>Lang</th><th>Pages</th><th>Regions</th><th>Fit Rate</th><th>Script Pure</th><th>Median Font</th><th>Per-Region (OCR / Trans / Typeset)</th></tr></thead>
+        <tbody>${e2eLangs.map((l) => {
+          const d = e2e[l];
+          const t = d.mean_region_timings_ms || {};
+          const fitCount = Math.round(Number(d.fit_rate || 0) * Number(d.detected_regions || 0));
+          const pureCount = Math.round(Number(d.script_pure_rate || 0) * Number(d.detected_regions || 0));
+          return `
+            <tr>
+              <td class="mono"><strong>${esc(l.toUpperCase())}</strong></td>
+              <td class="mono">${esc(d.pages)}</td>
+              <td class="mono">${esc(d.detected_regions)}</td>
+              <td class="mono"><strong>${(Number(d.fit_rate) * 100).toFixed(2)}%</strong> (${fitCount}/${d.detected_regions})</td>
+              <td class="mono"><strong>${(Number(d.script_pure_rate) * 100).toFixed(2)}%</strong> (${pureCount}/${d.detected_regions})</td>
+              <td class="mono">${esc(d.median_font_px)} px</td>
+              <td class="mono">${(Number(t.ocr || 0) / 1000).toFixed(2)}s / ${(Number(t.translate || 0) / 1000).toFixed(2)}s / ${(Number(t.typeset || 0) / 1000).toFixed(2)}s</td>
+            </tr>`;
+        }).join("")}
+        </tbody>
+      ` : "<tbody><tr><td>No 25-page E2E summary found.</td></tr></tbody>";
+
       const abl = bm.ablations || [];
       $("tbl-ablations").innerHTML = `
         <thead><tr><th>Stage</th><th>Bubble Proxy</th><th>HI Fit (Med)</th><th>TE Fit (Med)</th><th>HI chrF++</th><th>TE chrF++</th></tr></thead>
