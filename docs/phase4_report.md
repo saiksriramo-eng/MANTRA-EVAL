@@ -102,8 +102,8 @@ Full end-to-end `S2` evaluation (`oracle_boxes=False`, `oracle_ja=False`) after 
 
 | Language | Pages | Detected Regions | Fit Rate | Script-Pure Rate | Median Font | Mean OCR / Translate / Typeset |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| **Hindi (`hi`)** | 25 | 196 | **99.49%** (`195/196`) | **99.49%** (`195/196`) | **21.0 px** | `1.13 s` / `6.68 s` / `0.44 s` |
-| **Telugu (`te`)** | 25 | 196 | **98.98%** (`194/196`) | **99.49%** (`195/196`) | **17.0 px** | `1.18 s` / `4.99 s` / `0.37 s` |
+| **Hindi (`hi`)** | 25 | 196 | **99.49%** (`195/196`) | **100.00%** (`196/196`) | **21.0 px** | `1.13 s` / `6.68 s` / `0.44 s` |
+| **Telugu (`te`)** | 25 | 196 | **98.47%** (`193/196`) | **100.00%** (`196/196`) | **17.0 px** | `1.18 s` / `4.99 s` / `0.37 s` |
 
 *(Sole non-fit / non-pure item in Hindi was untranslated punctuation `．．．．．．` on `tojime_no_siora:005:det_007` — `195/195` (`100%`) of translated Hindi dialogue fit cleanly.)*
 

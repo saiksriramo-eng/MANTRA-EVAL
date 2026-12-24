@@ -16,13 +16,16 @@ _SCRIPT_NAMES = {
 
 
 def is_target_script_pure(text: str, lang: str) -> bool:
-    """Return True if text contains no foreign-script letters/marks outside target script."""
+    """Return True if text contains no foreign-script letters or orphan Indic vowel marks."""
     script = _SCRIPT_NAMES.get(lang)
     if not script or not text:
         return True
-    return not bool(
-        regex.search(rf"[^\p{{{script}}}\p{{P}}\p{{Z}}\p{{N}}\u200c\u200d]", text)
-    )
+    if regex.search(rf"[^\p{{{script}}}\p{{P}}\p{{Z}}\p{{N}}\u200c\u200d]", text):
+        return False
+    # Reject orphan combining/spacing vowel signs or virama at start of a word (renders as dotted circle)
+    if lang in {"hi", "te"} and regex.search(r"(?:^|[\s\p{P}])[\p{Mn}\p{Mc}]", text):
+        return False
+    return True
 
 
 @dataclass

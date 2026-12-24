@@ -85,9 +85,12 @@ def test_browser_renderer_golden_and_select():
         assert sel.text == "चलो!"
         assert not sel.fit.overflow
 
-        # Script purity: reject mixed-script hallucinations when clean candidate exists
+        # Script purity: reject mixed-script hallucinations and orphan Indic vowel matras
         assert not is_target_script_pure("חלומות 的 రెక్కలు...", "te")
         assert not is_target_script_pure("सapनों के पंख...", "hi")
+        assert not is_target_script_pure("ो, एउम...", "hi")
+        assert not is_target_script_pure("…まあ、よかったのかなあ", "hi")
+        assert not is_target_script_pure("ಜನದಟ್ಟಣೆಯ ಮಧ್ಯೆ ಜನ...", "te")
         assert is_target_script_pure("కలల రెక్కలు!", "te")
         sel_te = select_candidate(
             ["חלומות 的 రెక్కలు...", "కలల రెక్కలు"],

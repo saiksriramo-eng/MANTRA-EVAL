@@ -189,22 +189,47 @@ def estimate_bubble_interior(
         if exclude_boxes:
             ex0, ey0, ex1, ey1 = exp
             for sx0, sy0, sx1, sy1 in exclude_boxes:
-                if sx0 <= cx <= sx1 and sy0 <= cy <= sy1:
+                ix0, iy0 = max(x0, sx0), max(y0, sy0)
+                ix1, iy1 = min(x1, sx1), min(y1, sy1)
+                inter_area = max(0, ix1 - ix0) * max(0, iy1 - iy0)
+                s_area = max(1, (sx1 - sx0) * (sy1 - sy0))
+                if inter_area >= 0.7 * min(box_area, s_area):
                     continue
-                if min(ex1, sx1) > max(ex0, sx0) and min(ey1, sy1) > max(ey0, sy0):
+                sib_exp = _expand_box((sx0, sy0, sx1, sy1), img_w, img_h, free_text_expand_ratio)
+                if min(ex1, sib_exp[2]) > max(ex0, sib_exp[0]) and min(ey1, sib_exp[3]) > max(ey0, sib_exp[1]):
                     scx, scy = (sx0 + sx1) // 2, (sy0 + sy1) // 2
                     if abs(scx - cx) >= abs(scy - cy):
                         mid_x = (cx + scx) // 2
-                        if scx > cx and sx0 > x1:
-                            ex1 = min(ex1, max(x1, mid_x - 2))
-                        elif scx < cx and sx1 < x0:
-                            ex0 = max(ex0, min(x0, mid_x + 2))
+                        if scx > cx:
+                            if sx0 > x1:
+                                ex1 = min(ex1, max(x1, mid_x - 2))
+                            elif (mid_x - 2) - x0 >= 24 and x1 - (mid_x - 2) <= 30:
+                                ex1 = min(ex1, mid_x - 2)
+                            else:
+                                ex1 = min(ex1, x1)
+                        elif scx < cx:
+                            if sx1 < x0:
+                                ex0 = max(ex0, min(x0, mid_x + 2))
+                            elif x1 - (mid_x + 2) >= 24 and (mid_x + 2) - x0 <= 30:
+                                ex0 = max(ex0, mid_x + 2)
+                            else:
+                                ex0 = max(ex0, x0)
                     else:
                         mid_y = (cy + scy) // 2
-                        if scy > cy and sy0 > y1:
-                            ey1 = min(ey1, max(y1, mid_y - 2))
-                        elif scy < cy and sy1 < y0:
-                            ey0 = max(ey0, min(y0, mid_y + 2))
+                        if scy > cy:
+                            if sy0 > y1:
+                                ey1 = min(ey1, max(y1, mid_y - 2))
+                            elif (mid_y - 2) - y0 >= 24 and y1 - (mid_y - 2) <= 30:
+                                ey1 = min(ey1, mid_y - 2)
+                            else:
+                                ey1 = min(ey1, y1)
+                        elif scy < cy:
+                            if sy1 < y0:
+                                ey0 = max(ey0, min(y0, mid_y + 2))
+                            elif y1 - (mid_y + 2) >= 24 and (mid_y + 2) - y0 <= 30:
+                                ey0 = max(ey0, mid_y + 2)
+                            else:
+                                ey0 = max(ey0, y0)
             exp = (ex0, ey0, max(ex0 + 8, ex1), max(ey0 + 8, ey1))
         poly = np.array(
             [[exp[0], exp[1]], [exp[2], exp[1]], [exp[2], exp[3]], [exp[0], exp[3]]],

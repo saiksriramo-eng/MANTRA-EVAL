@@ -233,16 +233,19 @@ class LlmTranslator:
             from mantraindic.translate.select import is_target_script_pure
 
             pure = [c for c in cands if is_target_script_pure(c, tgt_lang)]
-            if not pure:
+            for attempt_idx in range(2):
+                if pure:
+                    return pure, notes
                 retry_prompt = (
                     prompt
-                    + f"\n\nCRITICAL: Your previous candidates contained non-{lang_name} characters. "
-                    + f"Rewrite strictly in {lang_name} ({lang_code}) script only."
+                    + f"\n\nCRITICAL (retry {attempt_idx + 1}): Previous candidates contained wrong-script, "
+                    + f"untranslated Japanese, or broken leading vowel marks. Rewrite strictly in valid {lang_name} ({lang_code}) script only."
                 )
                 retry_cands, retry_notes = self._call_json(retry_prompt, region_id)
                 retry_pure = [c for c in retry_cands if is_target_script_pure(c, tgt_lang)]
                 if retry_pure:
                     return retry_pure, retry_notes
                 if retry_cands:
-                    return retry_cands, retry_notes
+                    cands, notes = retry_cands, retry_notes
+                    pure = retry_pure
         return cands, notes

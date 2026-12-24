@@ -122,3 +122,8 @@ def test_merged_bubble_separates_siblings_and_clamps_panel_border():
     inter_ft = estimate_bubble_interior(panel, (70, 56, 120, 130))
     assert inter_ft.kind == "free_text"
     assert inter_ft.fit_rect[1] >= 50
+
+    # Adjacent slanted free-text columns where sibling contains cx must still separate
+    col_l = estimate_bubble_interior(panel, (66, 70, 119, 160), exclude_boxes=[(95, 65, 142, 155)])
+    col_r = estimate_bubble_interior(panel, (95, 65, 142, 155), exclude_boxes=[(66, 70, 119, 160)])
+    assert col_l.fit_rect[2] <= col_r.fit_rect[0]
