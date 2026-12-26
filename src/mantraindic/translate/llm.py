@@ -249,3 +249,51 @@ class LlmTranslator:
                     cands, notes = retry_cands, retry_notes
                     pure = retry_pure
         return cands, notes
+
+    def backtranslate_to_en_ja(
+        self,
+        text_target: str,
+        src_lang: str,
+    ) -> dict[str, str]:
+        """Independently back-translate HI/TE text into English and Japanese for verification."""
+        import time
+
+        lang_names = {"hi": "Hindi", "te": "Telugu"}
+        if src_lang not in lang_names:
+            raise ValueError("src_lang must be 'hi' or 'te'")
+        clean_text = text_target.strip()
+        if not clean_text:
+            return {"en": "", "ja": ""}
+
+        lang_name = lang_names[src_lang]
+        prompt = (
+            f"You are an independent translation verifier. Translate ONLY this {lang_name} manga "
+            "dialogue line faithfully into concise natural English and natural Japanese without "
+            "guessing external context.\n"
+            'Output ONLY valid JSON: {"en": "...", "ja": "..."}\n'
+            f"Text: {clean_text}"
+        )
+        client = self._get_client()
+        last_err: Exception | None = None
+        for attempt in range(3):
+            try:
+                resp = client.models.generate_content(
+                    model=self.model_name,
+                    contents=prompt,
+                )
+                raw = (resp.text or "").strip()
+                m = re.search(r"\{.*\}", raw, re.DOTALL)
+                if m:
+                    parsed = json.loads(m.group(0))
+                    return {
+                        "en": str(parsed.get("en", "")).strip(),
+                        "ja": str(parsed.get("ja", "")).strip(),
+                    }
+            except Exception as exc:
+                last_err = exc
+                msg = str(exc)
+                if "429" in msg or "503" in msg or "UNAVAILABLE" in msg or "RESOURCE_EXHAUSTED" in msg:
+                    time.sleep(3.0 * (attempt + 1))
+                elif attempt >= 1:
+                    break
+        raise RuntimeError(f"Back-translation failed: {last_err}")

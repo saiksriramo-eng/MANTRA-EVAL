@@ -97,7 +97,14 @@ translate:
     )
 
     monkeypatch.chdir(tmp_path)
-    svc = DemoService(config_path=cfg_path, pipeline_factory=lambda c: _FakePipeline(c))
+    svc = DemoService(
+        config_path=cfg_path,
+        pipeline_factory=lambda c: _FakePipeline(c),
+        backtranslate_fn=lambda text, lang: {
+            "en": f"Back-EN({lang}): {text}",
+            "ja": f"逆翻訳({lang})",
+        },
+    )
     server, svc = create_demo_server(host="127.0.0.1", port=0, service=svc)
     port = server.server_address[1]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -163,22 +170,48 @@ translate:
             assert up_res["page_id"].startswith("upload:")
             assert set(up_res["langs"].keys()) == {"te"}
 
-        # 6. Pre-rendered e2e_non_oracle showcase loading
+        # 6. Pre-rendered e2e_non_oracle showcase loading + gt_en matching
         e2e_dir = tmp_path / "outputs" / "e2e_non_oracle"
         e2e_dir.mkdir(parents=True, exist_ok=True)
         Image.new("RGB", (120, 160), (240, 240, 240)).save(e2e_dir / "demo_book_000_hi.png")
         (e2e_dir / "demo_book_000_hi.json").write_text(
-            json.dumps({"page": "demo_book:000", "lang": "hi", "system": "S2", "regions": []}),
+            json.dumps(
+                {
+                    "page": "demo_book:000",
+                    "lang": "hi",
+                    "system": "S2",
+                    "regions": [
+                        {"region_id": "demo_book:000:det_000", "box": [10, 10, 60, 50], "text_target": "परीक्षण"}
+                    ],
+                }
+            ),
             encoding="utf-8",
         )
         with opener.open(f"http://127.0.0.1:{port}/api/bootstrap") as r:
             bs2 = json.loads(r.read().decode("utf-8"))
             assert len(bs2["showcase"]) == 1
+            assert bs2["showcase"][0]["langs"]["hi"]["data"]["regions"][0]["gt_en"] == "Test"
             sc_url = bs2["showcase"][0]["langs"]["hi"]["image_url"]
             assert "scope=e2e_non_oracle" in sc_url
         with opener.open(f"http://127.0.0.1:{port}{sc_url}") as r:
             assert r.status == 200
             assert r.headers.get_content_type() == "image/png"
+
+        # 7. Back-translation verification endpoint (/api/verify + cache)
+        req_bt = urllib.request.Request(
+            f"http://127.0.0.1:{port}/api/verify",
+            data=json.dumps({"text_target": "परीक्षण", "lang": "hi"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with opener.open(req_bt) as r:
+            assert r.status == 200
+            bt1 = json.loads(r.read().decode("utf-8"))
+            assert bt1["en"] == "Back-EN(hi): परीक्षण"
+            assert bt1["cached"] is False
+        with opener.open(req_bt) as r:
+            bt2 = json.loads(r.read().decode("utf-8"))
+            assert bt2["cached"] is True
     finally:
         server.shutdown()
         server.server_close()

@@ -21,6 +21,7 @@ from PIL import Image
 
 from mantraindic.config import load_config
 from mantraindic.data import PageRecord, load_dataset
+from mantraindic.detect import compute_iou
 from mantraindic.ocr import compute_cer, normalize_ja
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -40,6 +41,7 @@ class DemoService:
         self,
         config_path: str | Path = "configs/default.yaml",
         pipeline_factory: Callable[[dict[str, Any]], Any] | None = None,
+        backtranslate_fn: Callable[[str, str], dict[str, str]] | None = None,
     ) -> None:
         self.config_path = Path(config_path)
         self.cfg = load_config(self.config_path)
@@ -48,6 +50,9 @@ class DemoService:
         self.work_dir = Path(self.cfg["paths"]["work"]).resolve()
         self.dataset_dir = Path(self.cfg["paths"]["dataset"]).resolve()
         self._pipeline_factory = pipeline_factory
+        self._backtranslate_fn = backtranslate_fn
+        self._bt_llm: Any | None = None
+        self._bt_cache: dict[tuple[str, str], dict[str, str]] = {}
         self._pipeline: Any | None = None
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mantra-pipe")
         self._run_lock = threading.Lock()
@@ -107,6 +112,65 @@ class DemoService:
         except Exception:
             return (0, 0)
 
+    def _attach_gt_en(self, page_id: str, regions: list[dict[str, Any]]) -> None:
+        """Attach matched OpenMantra ground-truth English text to region dicts if available."""
+        orig_page = self._pages_by_id.get(page_id)
+        if not orig_page or not orig_page.regions:
+            return
+        for reg in regions:
+            if reg.get("gt_en"):
+                continue
+            box = reg.get("box")
+            if not box or len(box) != 4:
+                continue
+            b_tup = (int(box[0]), int(box[1]), int(box[2]), int(box[3]))
+            cx = 0.5 * (b_tup[0] + b_tup[2])
+            cy = 0.5 * (b_tup[1] + b_tup[3])
+            best_gt = None
+            best_iou = 0.0
+            for gt in orig_page.regions:
+                iou = compute_iou(b_tup, gt.box_xyxy)
+                gx0, gy0, gx1, gy1 = gt.box_xyxy
+                in_gt = gx0 <= cx <= gx1 and gy0 <= cy <= gy1
+                score = iou + (0.05 if in_gt else 0.0)
+                if score > best_iou and (iou >= 0.05 or in_gt):
+                    best_iou = score
+                    best_gt = gt
+            if best_gt is not None and best_gt.text_en:
+                reg["gt_en"] = best_gt.text_en
+
+    def verify_backtranslation(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Independently back-translate target Indic text to English + Japanese."""
+        lang = str(payload.get("lang", "")).lower().strip()
+        if lang not in {"hi", "te"}:
+            raise ValueError("lang must be 'hi' or 'te'")
+        text_target = str(payload.get("text_target", "")).strip()
+        if not text_target:
+            raise ValueError("text_target is required")
+
+        key = (lang, text_target)
+        if key in self._bt_cache:
+            return {**self._bt_cache[key], "lang": lang, "text_target": text_target, "cached": True}
+
+        if self._backtranslate_fn is not None:
+            res = self._backtranslate_fn(text_target, lang)
+        else:
+            llm = getattr(self._pipeline, "llm", None) if self._pipeline is not None else None
+            if llm is None:
+                if self._bt_llm is None:
+                    from mantraindic.translate.llm import LlmTranslator
+
+                    self._bt_llm = LlmTranslator(
+                        model_name=self.cfg.get("translate", {}).get("llm_model", "gemini-3.5-flash-lite"),
+                        characters_path=self.cfg.get("paths", {}).get("characters", "configs/characters.yaml"),
+                    )
+                llm = self._bt_llm
+            res = llm.backtranslate_to_en_ja(text_target, lang)
+
+        clean = {"en": str(res.get("en", "")).strip(), "ja": str(res.get("ja", "")).strip()}
+        self._bt_cache[key] = clean
+        return {**clean, "lang": lang, "text_target": text_target, "cached": False}
+
     def get_showcase_items(self) -> list[dict[str, Any]]:
         """Collect pre-rendered side-by-side showcase pages from phase4_demo, e2e_non_oracle, and phase3_demo."""
         items: list[dict[str, Any]] = []
@@ -143,6 +207,7 @@ class DemoService:
                     "image_url": f"/api/image?scope={folder_name}&file={png_path.name}",
                     "data": data,
                 }
+                self._attach_gt_en(pid, data.get("regions", []))
 
             for pid, entry in by_page.items():
                 if pid in seen_pages:
@@ -392,6 +457,7 @@ class DemoService:
                     "image_url": f"/api/image?scope=demo_live&file={safe}_{lg}.png&t={int(os.path.getmtime(out_dir / f'{safe}_{lg}.png') * 1000)}",
                     "data": res,
                 }
+                self._attach_gt_en(page_rec.page_id, res.get("regions", []))
             return results_by_lang
 
         with self._run_lock:
@@ -486,7 +552,7 @@ def create_demo_server(
 
         def do_POST(self) -> None:  # noqa: N802
             parsed = urlparse(self.path)
-            if parsed.path != "/api/run":
+            if parsed.path not in {"/api/run", "/api/verify"}:
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
                 return
 
@@ -504,7 +570,11 @@ def create_demo_server(
                 return
 
             try:
-                res = svc.run_live(payload)
+                res = (
+                    svc.verify_backtranslation(payload)
+                    if parsed.path == "/api/verify"
+                    else svc.run_live(payload)
+                )
                 self._send_json(HTTPStatus.OK, res)
             except KeyError as exc:
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})

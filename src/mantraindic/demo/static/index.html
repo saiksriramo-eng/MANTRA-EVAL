@@ -739,6 +739,19 @@
     .reg-row:hover { background: #242424; }
     .reg-row.active { background: rgba(255, 71, 71, 0.18); border-left: 3px solid var(--red); }
     .reg-row .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .verify-box {
+      background: #171717;
+      border: 1px solid #2e2e2e;
+      border-radius: 5px;
+      padding: 8px 10px;
+      margin: 8px 0 12px;
+      font-size: 12px;
+    }
+    .verify-box.done { border-left: 3px solid #4ade80; }
+    .verify-box .bt-row { margin-top: 5px; line-height: 1.4; }
+    .verify-box .bt-lbl { color: var(--text-muted); font-weight: 600; margin-right: 4px; }
+    .verify-actions { display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+    .mp-btn.sm { padding: 5px 10px; font-size: 12px; }
 
     /* LIVE RUNNER */
     .live-panel {
@@ -875,15 +888,6 @@
         </div>
 
         <aside>
-          <div class="sidebar-box">
-            <div class="sidebar-box-title">Pipeline Overview (<span id="sidebar-model">S2</span>)</div>
-            <div class="stat-line"><span class="k">System</span><span class="v">S2 Direct JA &rarr; Indic</span></div>
-            <div class="stat-line"><span class="k">Hindi Fit Rate</span><span class="v">100.0% (23 px)</span></div>
-            <div class="stat-line"><span class="k">Telugu Fit Rate</span><span class="v">100.0% / 99.6% OCR</span></div>
-            <div class="stat-line"><span class="k">Bubble Proxy</span><span class="v">95.82% (5-fold)</span></div>
-            <div class="stat-line"><span class="k">OCR CER</span><span class="v">0.0285 (1,586 reg)</span></div>
-          </div>
-
           <div class="ranking-head">
             <h3>Hottest</h3>
             <button id="hottest-view-all">View All &gt;</button>
@@ -925,7 +929,14 @@
       </div>
 
       <div class="reader-grid" id="reader-layout">
-        <div id="reader-stage-host"></div>
+        <div style="min-width:0;">
+          <div id="reader-stage-host"></div>
+          <div class="reader-bar" id="reader-bottom-bar" style="margin-top:14px;margin-bottom:0;">
+            <button class="mp-btn" id="reader-prev-bot">&lsaquo; Prev Page</button>
+            <span class="mono" id="reader-bot-label" style="font-size:12.5px;color:var(--text-sec);"></span>
+            <button class="mp-btn" id="reader-next-bot">Next Page &rsaquo;</button>
+          </div>
+        </div>
         <aside class="inspector" id="reader-inspector"></aside>
       </div>
     </section>
@@ -1057,6 +1068,7 @@
       liveSelectedIdx: 0,
       uploadBase64: null,
       uploadName: "",
+      btCache: {},
     };
 
     const $ = (id) => document.getElementById(id);
@@ -1105,6 +1117,22 @@
       return `<svg class="overlay" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${rects}</svg>`;
     }
 
+    async function fetchBackTranslation(textTarget, lang) {
+      const clean = String(textTarget || "").trim();
+      if (!clean || (lang !== "hi" && lang !== "te")) return null;
+      const cacheKey = `${lang}:${clean}`;
+      if (state.btCache[cacheKey]) return state.btCache[cacheKey];
+      const resp = await fetch("/api/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text_target: clean, lang }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+      state.btCache[cacheKey] = data;
+      return data;
+    }
+
     function renderInspector(el, item, activeLang, selectedIdx, onSelectFn) {
       const regs = activeLang && item.langs[activeLang] ? item.langs[activeLang].data.regions || [] : [];
       const reg = regs[selectedIdx];
@@ -1113,6 +1141,8 @@
         const fw = reg.fit_rect[2] - reg.fit_rect[0];
         const fh = reg.fit_rect[3] - reg.fit_rect[1];
         const tm = reg.timings_ms || {};
+        const btKey = reg.text_target ? `${activeLang}:${reg.text_target.trim()}` : "";
+        const btData = btKey ? state.btCache[btKey] : null;
         const cands = (reg.candidates || []).map((c, ci) => `
           <div class="cand-item ${ci === reg.chosen_rank ? "chosen" : ""}">
             <span class="mono" style="color:var(--text-muted)">#${ci + 1}</span> ${esc(c)}
@@ -1124,20 +1154,40 @@
             <div class="k">Type / Font</div><div class="v">${esc(reg.interior_kind)} &bull; <strong>${reg.font_px}px</strong> ${reg.overflow ? "(overflow)" : "(fit)"}</div>
             <div class="k">Box Size</div><div class="v mono">${fw} &times; ${fh} px</div>
             <div class="k">OCR JA</div><div class="v">${esc(reg.text_ja || "(empty)")}</div>
+            ${reg.gt_en ? `<div class="k">Ref EN</div><div class="v" style="color:var(--text-sec);">${esc(reg.gt_en)}</div>` : ""}
             <div class="k">Selected</div><div class="v"><strong>${esc(reg.text_target || "")}</strong></div>
             <div class="k">Timings</div><div class="v mono">det ${tm.detect ?? 0} &bull; ocr ${tm.ocr ?? 0} &bull; tr ${tm.translate ?? 0} &bull; ts ${tm.typeset ?? 0} ms</div>
           </div>
+          ${(activeLang === "hi" || activeLang === "te") && reg.text_target ? `
+            <div class="verify-box ${btData ? "done" : ""}">
+              <div class="verify-actions">
+                <button class="mp-btn sm red" id="btn-verify-bt">${btData ? "Verified &#10003;" : "Verify Meaning (EN/JA)"}</button>
+                <button class="mp-btn sm" id="btn-verify-all">Verify Page (${regs.filter(r => r.text_target).length})</button>
+              </div>
+              <div id="bt-status-msg" style="font-size:11.5px;color:var(--text-muted);">
+                ${btData ? "Independent blind back-translation (sees target text only):" : "Back-translate Hindi/Telugu to EN &amp; JA so any reviewer can verify meaning."}
+              </div>
+              ${btData ? `
+                <div class="bt-row"><span class="bt-lbl">Back-EN:</span>${esc(btData.en)}</div>
+                <div class="bt-row"><span class="bt-lbl">Back-JA:</span>${esc(btData.ja)}</div>
+              ` : ""}
+            </div>
+          ` : ""}
           <div style="font-size:12px;color:var(--text-muted);font-weight:600;">n-Best Candidates (#${(reg.chosen_rank ?? 0) + 1} chosen)</div>
           <div>${cands}</div>
         `;
       }
-      const list = regs.map((r, idx) => `
-        <div class="reg-row ${idx === selectedIdx ? "active" : ""}" data-idx="${idx}">
-          <span class="mono" style="color:var(--text-muted);">#${idx + 1}</span>
-          <span class="txt">${esc(r.text_target || r.text_ja)}</span>
-          <span class="mono" style="color:${r.overflow ? "var(--red)" : "var(--text-sec)"};">${r.font_px}px</span>
-        </div>
-      `).join("");
+      const list = regs.map((r, idx) => {
+        const isVer = r.text_target && state.btCache[`${activeLang}:${r.text_target.trim()}`];
+        return `
+          <div class="reg-row ${idx === selectedIdx ? "active" : ""}" data-idx="${idx}">
+            <span class="mono" style="color:var(--text-muted);">#${idx + 1}</span>
+            <span class="txt">${esc(r.text_target || r.text_ja)}</span>
+            ${isVer ? `<span style="color:#4ade80;font-size:11px;font-weight:700;">&#10003;</span>` : ""}
+            <span class="mono" style="color:${r.overflow ? "var(--red)" : "var(--text-sec)"};">${r.font_px}px</span>
+          </div>
+        `;
+      }).join("");
       el.innerHTML = `
         <h4>Bubble Inspector <span class="mono" style="color:var(--text-muted);">${activeLang.toUpperCase()} &bull; ${regs.length}</span></h4>
         ${detail}
@@ -1145,6 +1195,40 @@
         <div class="reg-list">${list}</div>
       `;
       el.querySelectorAll(".reg-row").forEach((row) => row.addEventListener("click", () => onSelectFn(Number(row.dataset.idx), activeLang)));
+
+      const btBtn = el.querySelector("#btn-verify-bt");
+      if (btBtn && reg && reg.text_target) {
+        btBtn.addEventListener("click", async () => {
+          btBtn.disabled = true;
+          const msgEl = el.querySelector("#bt-status-msg");
+          if (msgEl) msgEl.textContent = "Back-translating selected bubble...";
+          try {
+            await fetchBackTranslation(reg.text_target, activeLang);
+            renderInspector(el, item, activeLang, selectedIdx, onSelectFn);
+          } catch (err) {
+            btBtn.disabled = false;
+            if (msgEl) msgEl.innerHTML = `<span style="color:#ffb3b3;">Verify failed: ${esc(err.message)}</span>`;
+          }
+        });
+      }
+      const btAllBtn = el.querySelector("#btn-verify-all");
+      if (btAllBtn) {
+        btAllBtn.addEventListener("click", async () => {
+          const targets = regs.filter((r) => r.text_target && r.text_target.trim());
+          btAllBtn.disabled = true;
+          const msgEl = el.querySelector("#bt-status-msg");
+          try {
+            for (let k = 0; k < targets.length; k++) {
+              if (msgEl) msgEl.textContent = `Verifying ${k + 1} / ${targets.length}...`;
+              await fetchBackTranslation(targets[k].text_target, activeLang);
+            }
+            renderInspector(el, item, activeLang, selectedIdx, onSelectFn);
+          } catch (err) {
+            btAllBtn.disabled = false;
+            if (msgEl) msgEl.innerHTML = `<span style="color:#ffb3b3;">Verify error: ${esc(err.message)}</span>`;
+          }
+        });
+      }
     }
 
     function renderStageHost(hostEl, inspectorEl, item, mode, langPref, rtlSpread, showOverlay, selectedIdx, onSelectFn) {
@@ -1408,14 +1492,57 @@
       });
     }
 
-    function refreshReader() {
+    function preloadReaderNeighbors() {
+      const items = state.bootstrap?.showcase || [];
+      if (!items.length) return;
+      const idxs = [
+        (state.readerIdx + 1) % items.length,
+        (state.readerIdx - 1 + items.length) % items.length,
+      ];
+      idxs.forEach((ni) => {
+        const it = items[ni];
+        if (!it) return;
+        [it.original_url, it.langs.hi?.image_url, it.langs.te?.image_url].filter(Boolean).forEach((u) => {
+          const im = new Image();
+          im.src = u;
+        });
+      });
+    }
+
+    function refreshReader(scrollToTop = false) {
       const items = state.bootstrap?.showcase || [];
       const sel = $("reader-page-select");
-      sel.innerHTML = items.map((it, i) => {
+      const groups = [];
+      let curBook = null;
+      items.forEach((it, i) => {
+        if (it.book_title !== curBook) {
+          curBook = it.book_title;
+          groups.push({ book: curBook, opts: [] });
+        }
         const nReg = (it.langs[state.readerLang]?.data?.regions || it.langs.hi?.data?.regions || []).length;
-        return `<option value="${i}" ${i === state.readerIdx ? "selected" : ""}>${esc(it.page_id)} (${nReg} reg)</option>`;
+        const pg = it.page_id.split(":")[1] || "001";
+        groups[groups.length - 1].opts.push({ i, label: `#${pg} (${nReg} reg)` });
+      });
+      sel.innerHTML = groups.map((g) => {
+        const disp = g.book.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+        return `<optgroup label="${esc(disp)}">${g.opts.map((o) => `<option value="${o.i}" ${o.i === state.readerIdx ? "selected" : ""}>${esc(disp)} ${esc(o.label)}</option>`).join("")}</optgroup>`;
       }).join("");
-      $("reader-counter").textContent = items.length ? `${state.readerIdx + 1} / ${items.length}` : "0 / 0";
+
+      const current = items[state.readerIdx];
+      if (current) {
+        const bookPages = items.filter((x) => x.book_title === current.book_title);
+        const posInBook = bookPages.findIndex((x) => x.page_id === current.page_id) + 1;
+        const bookName = current.book_title.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+        const nextItem = items[(state.readerIdx + 1) % items.length];
+        const nextCross = nextItem && nextItem.book_title !== current.book_title
+          ? ` • Next series: ${nextItem.book_title.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase())}`
+          : "";
+        $("reader-counter").textContent = `${bookName} (${posInBook}/${bookPages.length}) • ${state.readerIdx + 1}/${items.length}`;
+        if ($("reader-bot-label")) $("reader-bot-label").textContent = `${current.page_id} (${posInBook}/${bookPages.length} in book)${nextCross}`;
+      } else {
+        $("reader-counter").textContent = "0 / 0";
+        if ($("reader-bot-label")) $("reader-bot-label").textContent = "";
+      }
 
       document.querySelectorAll("#reader-mode-seg button").forEach((b) => b.classList.toggle("active", b.dataset.mode === state.readerMode));
       document.querySelectorAll("#reader-lang-seg button").forEach((b) => {
@@ -1431,7 +1558,6 @@
       $("reader-inspector").classList.toggle("hidden", !state.readerInspectorOpen);
       $("reader-toggle-inspector").textContent = `Inspector: ${state.readerInspectorOpen ? "On" : "Off"} (I)`;
 
-      const current = items[state.readerIdx];
       renderStageHost(
         $("reader-stage-host"),
         $("reader-inspector"),
@@ -1444,26 +1570,26 @@
         (idx, lg) => {
           state.readerSelectedIdx = idx;
           if (lg && state.readerMode === "3") state.readerLang = lg;
-          refreshReader();
+          refreshReader(false);
         }
       );
+      preloadReaderNeighbors();
+      if (scrollToTop) window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    $("reader-page-select").addEventListener("change", (e) => { state.readerIdx = Number(e.target.value); state.readerSelectedIdx = 0; refreshReader(); });
-    $("reader-prev").addEventListener("click", () => {
+    function goReaderPage(newIdx) {
       const len = (state.bootstrap?.showcase || []).length;
       if (!len) return;
-      state.readerIdx = (state.readerIdx - 1 + len) % len;
+      state.readerIdx = ((newIdx % len) + len) % len;
       state.readerSelectedIdx = 0;
-      refreshReader();
-    });
-    $("reader-next").addEventListener("click", () => {
-      const len = (state.bootstrap?.showcase || []).length;
-      if (!len) return;
-      state.readerIdx = (state.readerIdx + 1) % len;
-      state.readerSelectedIdx = 0;
-      refreshReader();
-    });
+      refreshReader(true);
+    }
+
+    $("reader-page-select").addEventListener("change", (e) => goReaderPage(Number(e.target.value)));
+    $("reader-prev").addEventListener("click", () => goReaderPage(state.readerIdx - 1));
+    $("reader-next").addEventListener("click", () => goReaderPage(state.readerIdx + 1));
+    if ($("reader-prev-bot")) $("reader-prev-bot").addEventListener("click", () => goReaderPage(state.readerIdx - 1));
+    if ($("reader-next-bot")) $("reader-next-bot").addEventListener("click", () => goReaderPage(state.readerIdx + 1));
     document.querySelectorAll("#reader-mode-seg button").forEach((b) => b.addEventListener("click", () => { state.readerMode = b.dataset.mode; refreshReader(); }));
     document.querySelectorAll("#reader-lang-seg button").forEach((b) => b.addEventListener("click", () => { state.readerLang = b.dataset.lang; refreshReader(); }));
     $("reader-rtl").addEventListener("click", () => { state.readerRtl = !state.readerRtl; refreshReader(); });
@@ -1689,7 +1815,7 @@
     async function init() {
       const resp = await fetch("/api/bootstrap");
       state.bootstrap = await resp.json();
-      $("sidebar-model").textContent = state.bootstrap.llm_model;
+      if ($("sidebar-model")) $("sidebar-model").textContent = state.bootstrap.llm_model;
       renderUpdates();
       refreshReader();
       populateLiveSelectors();
